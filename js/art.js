@@ -893,7 +893,7 @@
   }
 
   // 土星の輪つきのボス絵。frames = 本体 2 コマ, size = 本体の表示サイズ
-  //  キングメテオ: size 64 → 88x72 / メガキングメテオ: size 96 → 128x106
+  //  キングメテオ: size 64 → 88x72 / メカキングメテオ: size 96
   function ringedBoss(frames, size, ringCol = "#ffd23a", ringLit = "#fff6c0") {
     const pad = Math.round(size / 4);
     const w = size + pad * 2 - 8;
@@ -938,9 +938,90 @@
   const METEOR_PAL = {
     // 地面に落ちて冷えた状態 (このときだけ踏める)
     cool: { toge: { 2: "#5a5a66", 3: "#8a8a96", 4: "#34343e", 6: null, 7: null, 8: "#c8c8d0" } },
-    // メガキングメテオ (紫の岩と青い炎)
-    mega: { toge: { 2: "#4a3a8a", 3: "#8a6ad8", 4: "#2a1a5a", 6: "#4ab0ff", 7: "#c8f0ff", 8: "#ffffff" } },
   };
+  // メカキングメテオ (1-6 のボス): 半分が岩、半分が機械のサイボーグ隕石。32x32 / 左向き
+  //  左半分 = 岩 (怒った目) / 右半分 = 金属装甲 (赤いサイボーグアイ・リベット・アンテナ)
+  //  口は金属のアゴ、後ろは青いジェット噴射、トゲは鋼のボルト
+  function mechaMeteorFrames() {
+    const cx = 14, cy = 16, R = 11;
+    return [0, 1].map((f) => {
+      const c = paint(32, 32, (g, p, r) => {
+        const inside = (x, y, rr = R) => Math.hypot(x + 0.5 - cx, y + 0.5 - cy) <= rr;
+        const seam = (y) => 15 + ((y >> 1) % 2); // 岩と金属のつなぎ目 (ギザギザ)
+        // トゲ: 岩側は白い岩トゲ、金属側は鋼のボルト
+        const spikes = [[-90, 0], [-135, 0], [-180, 0], [135, 0], [90, 0], [-45, 1], [45, 1], [0, 1]];
+        for (const [deg, metal] of spikes) {
+          const a = (deg * Math.PI) / 180;
+          for (let k = 0; k < 4; k++) {
+            const x = Math.round(cx + Math.cos(a) * (R + k) - 0.5);
+            const y = Math.round(cy + Math.sin(a) * (R + k) - 0.5);
+            const w = k < 2 ? 2 : 1;
+            r(x - 1, y - 1, w + 2, w + 2, OUTLINE);
+          }
+          for (let k = 0; k < 4; k++) {
+            const x = Math.round(cx + Math.cos(a) * (R + k) - 0.5);
+            const y = Math.round(cy + Math.sin(a) * (R + k) - 0.5);
+            r(x, y, k < 2 ? 2 : 1, k < 2 ? 2 : 1, metal ? (k === 3 ? "#ffffff" : "#b8c4d8") : "#f4f0e8");
+          }
+        }
+        // 本体
+        for (let y = 0; y < 32; y++) {
+          for (let x = 0; x < 32; x++) {
+            if (!inside(x, y, R + 1)) continue;
+            if (!inside(x, y)) { p(x, y, OUTLINE); continue; }
+            const metal = x >= seam(y);
+            if (metal) {
+              const hl = y < cy - 4 && x < cx + 6;
+              p(x, y, hl ? "#c8d2e6" : "#8a94b0");
+              if ((x - 15) % 6 === 0 || (y - 5) % 7 === 0) p(x, y, "#5a647e"); // 装甲の継ぎ目
+            } else {
+              const h = (x * 7 + y * 13) % 11;
+              p(x, y, y < cy - 5 && x > 6 ? "#a86a4a" : h === 0 ? "#5a2e22" : "#7a4632");
+            }
+          }
+        }
+        // 継ぎ目のステッチ
+        for (let y = cy - R + 1; y < cy + R; y++) if (inside(seam(y), y)) p(seam(y), y, OUTLINE);
+        for (let y = cy - R + 2; y < cy + R - 1; y += 3) if (inside(seam(y) - 1, y)) p(seam(y) - 1, y, "#c8c8d0");
+        // ジェット噴射 (右側の 2 本のノズル)
+        for (const ny of [10, 19]) {
+          const len = f ? 7 : 5;
+          r(25, ny - 1, len + 2, 5, OUTLINE);
+          r(26, ny, len, 3, "#4ab0ff");
+          r(26, ny + 1, len - 2, 1, "#e0f8ff");
+          r(22, ny - 1, 5, 5, OUTLINE);
+          r(23, ny, 3, 3, "#6a7490");
+          r(23, ny, 3, 1, "#a8b4cc");
+        }
+        // クレーター
+        for (const [x, y] of [[6, 20], [9, 8], [5, 13]]) { r(x, y, 2, 2, "#4a2418"); p(x, y, "#2e1410"); }
+        // リベット
+        for (const [x, y] of [[18, 7], [23, 9], [24, 23], [18, 26], [22, 16]]) { p(x, y, "#e8eef8"); p(x + 1, y + 1, "#3a4258"); }
+        // 怒った岩の目 (左)
+        r(7, 11, 6, 6, OUTLINE);
+        r(8, 12, 4, 4, "#ffffff");
+        r(8, 13, 2, 2, OUTLINE);
+        r(6, 10, 7, 1, OUTLINE); r(10, 9, 3, 1, OUTLINE); // 眉
+        // サイボーグアイ (右)
+        r(16, 9, 8, 8, OUTLINE);
+        r(17, 10, 6, 6, "#30384a");
+        r(18, 11, 4, 4, f ? "#ff5a6a" : "#ff2a3a");
+        r(19, 12, 2, 2, f ? "#ffffff" : "#ffd0d4");
+        r(16, 13, 8, 1, "rgba(255,60,80,0.55)"); // スキャンライン
+        // 金属のアゴ (歯グリル)
+        r(7, 20, 15, 6, OUTLINE);
+        r(8, 21, 13, 4, "#a8b4cc");
+        for (let x = 9; x < 21; x += 2) r(x, 21, 1, 4, "#4a5268");
+        r(8, 21, 13, 1, "#e0e8f4");
+        // アンテナ
+        r(20, 0, 3, 6, OUTLINE);
+        r(21, 1, 1, 5, "#a8b4cc");
+        r(20, 0, 3, 2, f ? "#5aff9a" : "#ff4a6a");
+      });
+      return { l: c, r: flipped(c) };
+    });
+  }
+
   function meteorFrames(kind) {
     return buildSpaceEnemies(METEOR_PAL[kind] || {}).toge;
   }
@@ -1135,6 +1216,6 @@
     checkpoint: (on) => checkpointCanvas(on),
     sign: (kind) => signCanvas(kind),
     drawText, popoFrame, paint, flipped, fromRows,
-    buildSpaceEnemies, meteorFrames, ringedBoss, crown,
+    buildSpaceEnemies, meteorFrames, mechaMeteorFrames, ringedBoss, crown,
   };
 })();

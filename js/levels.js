@@ -328,7 +328,7 @@
     { name: "1-3", title: "CLOUD WALK", theme: "sky", width: 182, time: 300, music: "sky", build: level3 },
     { name: "1-4", title: "POISON SWAMP", theme: "swamp", width: 192, time: 400, music: "swamp", build: levelSwamp },
     { name: "1-5", title: "LAVA CASTLE", theme: "castle", width: 216, time: 400, music: "castle", build: level4 },
-    // UFO に乗ってシューティング (中身は js/shooter.js)。最後はメガキングメテオ
+    // UFO に乗ってシューティング (中身は js/shooter.js)。最後はメカキングメテオ
     { name: "1-6", title: "UFO ATTACK", theme: "space", kind: "shooter", width: 24, time: 0, music: "space", build: (b) => { b.start = { x: 11, y: 10 }; } },
   ];
 

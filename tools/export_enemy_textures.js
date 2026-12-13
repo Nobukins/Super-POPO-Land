@@ -38,11 +38,11 @@ const { chromium } = require("playwright");
         }), 4]);
       });
     }
-    // メガキングメテオ (1-6)
-    A.ringedBoss(A.meteorFrames("mega"), 96, "#c890ff", "#f4e0ff").forEach((c, i) => {
-      list.push(["boss", `mega_king_meteo_${i + 1}`, canvas(c.width, c.height + 16, (g) => {
+    // メカキングメテオ (1-6)
+    A.ringedBoss(A.mechaMeteorFrames(), 96, "#4ad8ff", "#e0fbff").forEach((c, i) => {
+      list.push(["boss", `mecha_king_meteo_${i + 1}`, canvas(c.width, c.height + 16, (g) => {
         g.drawImage(c, 0, 16);
-        g.drawImage(A.crown(2), c.ox + 11, 4);
+        g.drawImage(A.crown(2), c.ox + 14, 10);
       }), 4]);
     });
     const scaled = (c, s) => canvas(c.width * s, c.height * s, (g) => g.drawImage(c, 0, 0, c.width * s, c.height * s));
