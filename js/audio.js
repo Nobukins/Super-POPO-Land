@@ -152,6 +152,15 @@
         "F3 . C4 . D3 . A3 . Bb2 . F3 . C3 . G3 . F3 . C3 . F3 . C3 . F3 . C3 . F2 . . .",
       drums: "k h h h s h h h",
     },
+    // 毒沼: ちょっと不気味でゆらゆらした曲
+    swamp: {
+      bpm: 118,
+      lead: "E4 . G4 . F4 . E4 . B3 - - . E4 . G4 . A4 . G4 . F4 . E4 . D#4 - - - - - . . " +
+        "E5 . D5 . C5 . B4 . C5 - - . B4 . A4 . G4 . F4 . E4 . F4 . E4 - - - - - . .",
+      bass: "E2 . B2 . E2 . B2 . E2 . B2 . E2 . B2 . F2 . C3 . F2 . C3 . B1 . F#2 . B1 . B2 . " +
+        "C3 . G2 . C3 . G2 . A2 . E2 . A2 . E2 . F2 . C3 . F2 . C3 . E2 . B2 . E2 . . .",
+      drums: "k . h . s . h h",
+    },
     castle: {
       bpm: 160,
       lead: "D5 D5 . D5 F5 . E5 D5 C#5 - - - A4 - - . D5 D5 . D5 G5 . F5 E5 F5 - - - E5 - - . " +

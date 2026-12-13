@@ -43,7 +43,15 @@
   const CROUCH_H = 15;
 
   // ------------------------------------------------------------ 共通アセット
-  const enemyArt = A.buildEnemies();
+  // ステージのテーマで敵の見た目が変わる (毒沼 / 溶岩城)
+  const ENEMY_VARIANT = { swamp: "swamp", castle: "lava" };
+  const enemyArtSets = {};
+  const enemyArtFor = (theme) => {
+    const v = ENEMY_VARIANT[theme] || "normal";
+    return enemyArtSets[v] || (enemyArtSets[v] = A.buildEnemies(v));
+  };
+  // キングメテオ (1-5 のボス): 燃えている / 冷えている
+  const meteorArt = { hot: A.meteorFrames("hot"), cool: A.meteorFrames("cool"), crown: A.crown(1) };
   const berryArt = A.berry();
   const starArt = A.stars();
   const checkpointArt = [A.checkpoint(false), A.checkpoint(true)];
@@ -129,7 +137,11 @@
       timeAcc: 0,
       hurried: false,
       flagY: 2 * TILE + 4,
+      boss: null,
+      bossLock: null,
+      fireballs: [],
     };
+    if (L.arena) L.arena = { ...L.arena, done: false };
     for (const e of lv.entities) {
       if (e.kind === "enemy") spawnEnemy(e.type, e.x * TILE, (e.y + 1) * TILE);
       else if (e.kind === "lift") {
@@ -709,6 +721,195 @@
     L.enemies = L.enemies.filter((e) => e.alive);
   }
 
+  // ------------------------------------------------------------ ボス: キングメテオ (1-5)
+  // 燃えながらジャンプして火の玉をまき散らす。着地すると少しのあいだ冷えて灰色になり、
+  // そのときだけ踏める。3 回踏むと倒せて、奥の扉が開く。
+  function startBoss() {
+    const a = L.arena;
+    for (let y = 2; y <= 11; y++) setTile(a.x0, y, T.HARD); // 後ろの扉を閉める
+    L.bossLock = a.x0 * TILE;
+    L.boss = {
+      x: (a.x0 + 12) * TILE, y: 2 * TILE + 2, w: 36, h: 34, vx: 0, vy: 0,
+      hp: 3, maxHp: 3, state: "enter", t: 0, facing: -1, flash: 0, spat: false,
+    };
+    Snd.stopMusic();
+    Snd.playMusic("boss");
+  }
+
+  function bossFire(B) {
+    const cx = B.x + B.w / 2;
+    const cy = B.y + B.h / 2;
+    const toP = Math.sign(player.x - B.x) || -1;
+    const angry = B.hp <= 1;
+    const vxs = angry ? [-120, -50, 50, 120] : [-80, 80];
+    for (const vx of vxs) L.fireballs.push({ x: cx - 4, y: cy - 4, w: 8, h: 8, vx, vy: -160, t: 0 });
+    L.fireballs.push({ x: cx - 4, y: cy - 4, w: 8, h: 8, vx: toP * 140, vy: -60, t: 0 });
+    Snd.play("laser");
+  }
+
+  function finishBoss() {
+    const a = L.arena;
+    a.done = true;
+    L.boss = null;
+    L.fireballs = [];
+    for (let y = 2; y <= 11; y++) { setTile(a.x0, y, T.EMPTY); setTile(a.x1, y, T.EMPTY); }
+    L.bossLock = null;
+    Snd.playMusic(L.music);
+  }
+
+  function updateBoss(dt, frozen) {
+    const a = L.arena;
+    if (!a || a.done) return;
+    const p = player;
+    if (!L.boss) {
+      if (!frozen && p.x > (a.x0 + 2) * TILE) startBoss();
+      return;
+    }
+    const B = L.boss;
+    B.t += dt;
+    if (B.flash > 0) B.flash -= dt;
+
+    // 火の玉
+    for (const f of L.fireballs) {
+      f.t += dt;
+      f.vy = Math.min(f.vy + 500 * dt, 260);
+      f.x += f.vx * dt;
+      f.y += f.vy * dt;
+      const t = tileAt(Math.floor((f.x + 4) / TILE), Math.floor((f.y + 4) / TILE));
+      if (isSolid(t) || t === T.LAVA || f.y > H) {
+        f.dead = true;
+        puff(f.x + 4, f.y + 4, 3, "#ffb040");
+      } else if (!frozen && game.mode === "play" && overlap(f, p)) {
+        f.dead = true;
+        hurt(false);
+      }
+    }
+    L.fireballs = L.fireballs.filter((f) => !f.dead);
+    if (frozen) return;
+
+    if (B.state === "dying") {
+      B.vy += 900 * dt;
+      B.y += B.vy * dt;
+      if (Math.floor(B.t * 20) % 3 === 0) puff(B.x + Math.random() * B.w, B.y + Math.random() * B.h, 2, ["#ff8a30", "#ffd23a", "#ffffff"][Math.floor(Math.random() * 3)]);
+      if (B.y > H + 40) finishBoss();
+      return;
+    }
+
+    if (B.state === "cool") {
+      B.vx = 0;
+      if (Math.random() < 0.15) puff(B.x + 4 + Math.random() * (B.w - 8), B.y + 2, 1, "#d8d8e0"); // 湯気
+      const coolTime = [0.8, 1.0, 1.3][B.hp - 1] || 0.8;
+      if (B.t > coolTime) {
+        // 再点火してポポに向かってジャンプ
+        B.state = "hop";
+        B.t = 0;
+        B.facing = p.x + p.w / 2 < B.x + B.w / 2 ? -1 : 1;
+        B.vx = B.facing * (80 + (B.maxHp - B.hp) * 30 + Math.random() * 30);
+        B.vy = -(400 + Math.random() * 90);
+        B.spat = false;
+        Snd.play("jump");
+      }
+    } else {
+      // enter / hop
+      const prevVy = B.vy;
+      B.vy = Math.min(B.vy + 900 * dt, 520);
+      const res = moveBody(B, dt);
+      if (res.hitX) { B.vx = -B.vx; B.facing = Math.sign(B.vx) || B.facing; }
+      if (B.state === "hop" && !B.spat && prevVy < 0 && B.vy >= 0) { B.spat = true; bossFire(B); }
+      if (res.hitBottom) {
+        B.state = "cool";
+        B.t = 0;
+        B.vx = 0;
+        B.vy = 0;
+        for (let i = 0; i < 6; i++) puff(B.x + B.w / 2, B.y + B.h, 1, "#a89a8a");
+        Snd.play("bump");
+      }
+    }
+
+    // ポポとの接触
+    if (game.mode !== "play" || !overlap(B, p)) return;
+    if (B.state === "cool") {
+      const stomping = p.vy > 0 && p.y + p.h - B.y < 14;
+      if (!stomping) return; // 冷えているときは横から触れても平気
+      p.y = B.y - p.h;
+      stompBounce();
+      B.hp--;
+      B.flash = 0.6;
+      Snd.play("stomp");
+      for (let i = 0; i < 8; i++) sparkle(B.x + B.w / 2, B.y, "#ffd23a");
+      if (B.hp <= 0) {
+        B.state = "dying";
+        B.t = 0;
+        B.vy = -300;
+        addScore(5000, B.x, B.y - 10);
+        Snd.stopMusic();
+        Snd.play("explode");
+      } else {
+        // 怒って逃げるようにジャンプ
+        B.state = "hop";
+        B.t = 0;
+        B.spat = true;
+        B.facing = p.x + p.w / 2 < B.x + B.w / 2 ? 1 : -1;
+        B.vx = B.facing * 120;
+        B.vy = -360;
+        addScore(1000, B.x, B.y - 10);
+      }
+    } else if (B.state !== "dying") {
+      hurt(false);
+    }
+  }
+
+  function drawBoss() {
+    const B = L.boss;
+    if (B) {
+      if (!(B.flash > 0 && Math.floor(game.frame / 3) % 2 === 0)) {
+        const hot = B.state !== "cool";
+        const frames = hot ? meteorArt.hot : meteorArt.cool;
+        const side = B.facing > 0 ? "r" : "l";
+        const img = frames[Math.floor(B.t * 8) % 2][side];
+        // 16x16 の絵を 3 倍 (48x48) で描く。芯は x 3〜39 (右向きは 9〜45)
+        const dx = Math.round((B.facing > 0 ? B.x - 9 : B.x - 3) - L.cam);
+        const dy = Math.round(B.y + B.h - 40);
+        const coreX = dx + (B.facing > 0 ? 27 : 21);
+        if (B.state === "dying") {
+          ctx.save();
+          ctx.translate(dx, dy + 48);
+          ctx.scale(1, -1);
+          ctx.drawImage(img, 0, 0, 48, 48);
+          ctx.restore();
+        } else {
+          ctx.drawImage(img, dx, dy, 48, 48);
+          ctx.drawImage(meteorArt.crown, coreX - 14, dy - 6);
+        }
+      }
+    }
+    for (const f of L.fireballs) {
+      const x = Math.round(f.x - L.cam);
+      const y = Math.round(f.y);
+      ctx.fillStyle = A.OUTLINE;
+      ctx.fillRect(x, y - 1, 8, 10);
+      ctx.fillRect(x - 1, y, 10, 8);
+      ctx.fillStyle = Math.floor(f.t * 12) % 2 ? "#ff8a2a" : "#ff5a1a";
+      ctx.fillRect(x, y, 8, 8);
+      ctx.fillStyle = "#ffe85a";
+      ctx.fillRect(x + 2, y + 2, 4, 4);
+    }
+  }
+
+  function drawBossHud() {
+    const B = L.boss;
+    if (!B || B.state === "dying") return;
+    const o = { align: "center", shadow: A.OUTLINE };
+    A.drawText(ctx, "KING METEO", W / 2, 32, "#ff8a5a", o);
+    for (let i = 0; i < B.maxHp; i++) {
+      const x = W / 2 - 22 + i * 16;
+      ctx.fillStyle = A.OUTLINE;
+      ctx.fillRect(x - 1, 41, 12, 8);
+      ctx.fillStyle = i < B.hp ? "#ff5a3a" : "#3a1a1a";
+      ctx.fillRect(x, 42, 10, 6);
+    }
+  }
+
   function kickShell(e) {
     const dir = player.x + player.w / 2 < e.x + e.w / 2 ? 1 : -1;
     e.vx = 220 * dir;
@@ -803,6 +1004,12 @@
     return Math.max(0, Math.min(x, L.cols * TILE - W));
   }
   function updateCamera() {
+    if (L.bossLock !== null) {
+      // ボス戦中は画面を固定
+      L.cam += (L.bossLock - L.cam) * 0.15;
+      if (Math.abs(L.bossLock - L.cam) < 0.5) L.cam = L.bossLock;
+      return;
+    }
     const target = player.x + player.w / 2 - W * 0.42 + player.facing * 12;
     // 前方向はすぐ追従、戻りはゆっくり
     const want = clampCam(target);
@@ -912,7 +1119,7 @@
       game.paused = !game.paused;
       Snd.play("pause");
       if (game.paused) Snd.stopMusic();
-      else if (L.kind === "shooter" && Shooter.state.boss) Snd.playMusic("boss");
+      else if ((L.kind === "shooter" && Shooter.state.boss) || (L.boss && L.boss.state !== "dying")) Snd.playMusic("boss");
       else Snd.playMusic(player.star > 0 ? "star" : L.music);
     }
     if (game.paused) return;
@@ -943,6 +1150,7 @@
         updatePlayer(dt);
         if (game.mode === "play") {
           updateEnemies(dt);
+          updateBoss(dt);
           updateItems(dt);
           updateTimer(dt);
         }
@@ -951,6 +1159,7 @@
         break;
       case "dying":
         if (L.kind === "shooter") Shooter.update(dt, "dying");
+        else if (L.boss) updateBoss(dt, true);
         if (game.modeTime > 0.5) {
           player.vy += 1300 * dt;
           player.y += player.vy * dt;
@@ -1183,6 +1392,7 @@
       let img;
       const step = Math.floor(e.t * 5) % 2;
       const side = e.vx > 0 ? "r" : "l";
+      const enemyArt = enemyArtFor(L.theme);
       if (e.state === "flat") img = enemyArt.gumiFlat.l;
       else if (e.state === "shell" || (e.state === "dead" && e.type === "kara")) img = enemyArt.shell.l;
       else {
@@ -1281,6 +1491,7 @@
     drawLifts();
     drawItems();
     drawEnemies();
+    drawBoss();
     drawPlayer();
     drawParticles();
   }
@@ -1310,7 +1521,7 @@
       A.drawText(ctx, matchMedia("(pointer: coarse)").matches ? "TAP A TO START" : "PRESS SPACE / ENTER", W / 2, 160, "#ffffff", o);
     }
     A.drawText(ctx, "HI " + pad(hiScore, 6), W / 2, 178, "#ffd23a", o);
-    A.drawText(ctx, "5 STAGES: HILLS CAVE SKY UFO CASTLE", W / 2, 204, "#ffffff", o);
+    A.drawText(ctx, "6 STAGES: HILLS CAVE SKY SWAMP LAVA UFO", W / 2, 204, "#ffffff", o);
   }
 
   function drawIntro() {
@@ -1361,6 +1572,7 @@
     }
     drawWorld();
     drawHUD();
+    if (L && L.kind !== "shooter") drawBossHud();
     if (game.paused) {
       dim(0.5);
       A.drawText(ctx, "PAUSE", W / 2, H / 2 - 8, "#ffffff", { align: "center", scale: 2 });

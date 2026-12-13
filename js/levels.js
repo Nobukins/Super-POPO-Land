@@ -52,6 +52,11 @@
       lift(x, y, w, axis, range, speed = 40) { entities.push({ kind: "lift", x, y, w, axis, range, speed }); },
       checkpoint(x, y = 10) { deco.push({ kind: "checkpoint", x, y }); },
       sign(x, y, dir) { deco.push({ kind: "sign", x, y, dir }); },
+      // ボス部屋: x0 から画面 1 枚分 (24 マス)。右の壁はボスを倒すと開く
+      bossArena(x0, boss) {
+        b.arena = { x0, x1: x0 + 23, boss };
+        b.fill(x0 + 23, 2, x0 + 23, 11, T.HARD);
+      },
       goal(x) {
         b.goalX = x;
         b.set(x, 11, T.HARD);
@@ -219,7 +224,55 @@
     b.goal(166);
   }
 
-  // ------------------------------------------------------------ 1-4 ポポ城
+  // ------------------------------------------------------------ 1-4 毒沼
+  function levelSwamp(b) {
+    b.start = { x: 3, y: 10 };
+    b.ground(0, 22);
+    b.row(10, 8, "?B?");
+    b.enemy("gumi", 16);
+    b.lava(23, 26); // 毒の沼
+    b.ground(27, 40);
+    b.ground(31, 33, 10);
+    b.row(36, 8, "BPB");
+    b.enemy("kara", 38);
+    b.lava(41, 47);
+    b.ground(44, 44, 10);
+    b.ground(48, 70);
+    b.enemy("toge", 53);
+    b.pipe(56, 9);
+    b.enemy("gumi", 61);
+    b.enemy("gumi", 63);
+    b.row(64, 8, "?b?");
+    b.lava(71, 80);
+    b.lift(72, 9, 3, "x", 5, 40);
+    b.ground(81, 110);
+    b.checkpoint(83);
+    b.enemy("pata", 90, 6);
+    b.row(92, 8, "BSB");
+    b.spikes(97, 11, 2);
+    b.enemy("kara", 101);
+    b.enemy("toge", 106);
+    b.lava(111, 124);
+    b.ground(114, 115, 9);
+    b.ground(119, 120, 8);
+    b.coins(119, 6, 2);
+    b.enemy("pata", 117, 5);
+    b.ground(125, 153);
+    b.row(128, 8, "?P?");
+    b.enemy("gumi", 133);
+    b.enemy("gumi", 135);
+    b.enemy("gumi", 137);
+    b.pipe(141, 10);
+    b.enemy("toge", 146);
+    b.stairs(150, 4, 1);
+    b.lava(154, 159);
+    b.ground(160, 191);
+    b.stairs(162, 6, 1);
+    b.fill(168, 6, 168, 11, b.T_HARD);
+    b.goal(176);
+  }
+
+  // ------------------------------------------------------------ 1-5 溶岩城
   function level4(b) {
     b.start = { x: 2, y: 10 };
     b.fill(0, 0, b.width - 1, 1, b.T_HARD);
@@ -259,19 +312,24 @@
     b.enemy("toge", 138);
     b.lava(143, 152);
     b.lift(143, 9, 3, "x", 6, 45);
-    b.ground(153, 190);
+    b.ground(153, 215);
     b.stairs(157, 5, 1);
     b.fill(162, 7, 164, 11, b.T_HARD);
-    b.goal(178);
+    // ボス部屋: キングメテオ
+    b.bossArena(168, "kingMeteo");
+    b.fill(172, 8, 174, 8, b.T_HARD);
+    b.fill(185, 8, 187, 8, b.T_HARD);
+    b.goal(198);
   }
 
   const DEFS = [
     { name: "1-1", title: "POPO HILLS", theme: "grass", width: 216, time: 400, music: "grass", build: level1 },
     { name: "1-2", title: "CRYSTAL CAVE", theme: "cave", width: 188, time: 400, music: "cave", build: level2 },
     { name: "1-3", title: "CLOUD WALK", theme: "sky", width: 182, time: 300, music: "sky", build: level3 },
-    // UFO に乗ってシューティング (中身は js/shooter.js)
-    { name: "1-4", title: "UFO ATTACK", theme: "space", kind: "shooter", width: 24, time: 0, music: "space", build: (b) => { b.start = { x: 11, y: 10 }; } },
-    { name: "1-5", title: "POPO CASTLE", theme: "castle", width: 194, time: 400, music: "castle", build: level4 },
+    { name: "1-4", title: "POISON SWAMP", theme: "swamp", width: 192, time: 400, music: "swamp", build: levelSwamp },
+    { name: "1-5", title: "LAVA CASTLE", theme: "castle", width: 216, time: 400, music: "castle", build: level4 },
+    // UFO に乗ってシューティング (中身は js/shooter.js)。最後はメガキングメテオ
+    { name: "1-6", title: "UFO ATTACK", theme: "space", kind: "shooter", width: 24, time: 0, music: "space", build: (b) => { b.start = { x: 11, y: 10 }; } },
   ];
 
   function buildLevel(index) {
@@ -295,6 +353,7 @@
       deco: b.deco,
       start: b.start,
       goalX: b.goalX,
+      arena: b.arena || null,
       last: index === DEFS.length - 1,
     };
   }
