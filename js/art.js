@@ -92,6 +92,17 @@
       pipe: "#7a5ac0", pipeDark: "#3a2070", pipeLight: "#c8b0ff",
       lift: "#c0c0c8", liftDark: "#5a5a68",
     },
+    swamp: {
+      bands: ["#2a2440", "#31304a", "#363e4c", "#3a4a4a", "#3e5446"],
+      ground: "#5a4a3a", groundDark: "#3a2e24", groundLight: "#7a6a50",
+      top: "#4a7a3a", topDark: "#2a4a22", topLight: "#8ab05a",
+      brick: "#5a6a4a", brickDark: "#26301e", brickLight: "#8a9a6a",
+      hard: "#6a6458", hardDark: "#36322a", hardLight: "#a09a88",
+      pipe: "#7a5aa0", pipeDark: "#3a2a5a", pipeLight: "#c8a8f0",
+      lift: "#8a6a4a", liftDark: "#4a3420",
+      // 毒の沼 (溶岩タイルの色違い)
+      liquid: { base: "#3a8a2a", spot: "#b070e0", fill: "#6ad040", crest: "#d0ff8a" },
+    },
     space: {
       bands: ["#05030f", "#080520", "#0c072a", "#120a36", "#180e40"],
       ground: "#5a5a8a", groundDark: "#363660", groundLight: "#8a8ab8",
@@ -249,12 +260,13 @@
     });
   }
 
-  function lavaTile(frame, top) {
+  const LAVA_COLORS = { base: "#d02a10", spot: "#ff7a20", fill: "#ff9a30", crest: "#ffe070" };
+  function lavaTile(frame, top, col = LAVA_COLORS) {
     return paint(TILE, TILE, (g, p, r) => {
-      r(0, 0, 16, 16, "#d02a10");
+      r(0, 0, 16, 16, col.base);
       for (let y = 0; y < 16; y++) {
         for (let x = 0; x < 16; x++) {
-          if ((hash(x + frame * 5, y) % 11) === 0) p(x, y, "#ff7a20");
+          if ((hash(x + frame * 5, y) % 11) === 0) p(x, y, col.spot);
         }
       }
       if (top) {
@@ -262,8 +274,8 @@
         g.clearRect(0, 0, 16, 4);
         for (let x = 0; x < 16; x++) {
           const wave = Math.round(1.5 + 1.5 * Math.sin((x + frame * 4) * Math.PI / 4));
-          r(x, wave, 1, 4 - wave, "#ff9a30");
-          p(x, wave, "#ffe070");
+          r(x, wave, 1, 4 - wave, col.fill);
+          p(x, wave, col.crest);
         }
       }
     });
@@ -313,8 +325,8 @@
       pipe: { TL: pipeTile(th, "TL"), TR: pipeTile(th, "TR"), L: pipeTile(th, "L"), R: pipeTile(th, "R") },
       cloud: cloudTile(),
       spike: spikeTile(),
-      lava: [0, 1, 2, 3].map((f) => lavaTile(f, false)),
-      lavaTop: [0, 1, 2, 3].map((f) => lavaTile(f, true)),
+      lava: [0, 1, 2, 3].map((f) => lavaTile(f, false, th.liquid)),
+      lavaTop: [0, 1, 2, 3].map((f) => lavaTile(f, true, th.liquid)),
       coin: [0, 1, 2, 1].map(coinTile),
       lift: (w) => liftCanvas(th, w),
     };
@@ -404,6 +416,47 @@
     });
   }
 
+  // 毒沼: 枯れ木のシルエットとホタル
+  function swampLayer() {
+    return paint(512, 224, (g, p, r) => {
+      for (let i = 0; i < 7; i++) {
+        const x = 20 + i * 74 + (hash(i, 5) % 20);
+        const top = 70 + (hash(i, 8) % 50);
+        const col = i % 2 ? "#1c2418" : "#222c1e";
+        r(x, top, 6, 224 - top, col);
+        // 枝
+        for (let k = 0; k < 3; k++) {
+          const by = top + 10 + k * 18;
+          const dir = (k + i) % 2 ? 1 : -1;
+          for (let j = 0; j < 14; j++) r(dir > 0 ? x + 6 + j : x - j - 1, by - Math.floor(j / 2), 1, 2, col);
+        }
+        // 垂れ下がるコケ
+        for (let j = 0; j < 4; j++) r(x - 4 + j * 4, top + 4, 1, 8 + (hash(i, j) % 10), "#3a5a2a");
+      }
+      for (let i = 0; i < 30; i++) {
+        const x = (hash(i, 31) * 11) % 512;
+        const y = 60 + (hash(31, i) % 120);
+        p(x, y, "#d0ff6a");
+        if (i % 3 === 0) { p(x + 1, y, "#8ac040"); p(x, y + 1, "#8ac040"); }
+      }
+    });
+  }
+
+  // 溶岩城: 奥を流れ落ちる溶岩の滝
+  function lavaFallLayer() {
+    return paint(512, 224, (g, p, r) => {
+      for (let i = 0; i < 4; i++) {
+        const x = 50 + i * 128;
+        for (let y = 0; y < 224; y++) {
+          const wob = Math.round(Math.sin(y / 9 + i) * 1.5);
+          r(x + wob - 1, y, 12, 1, "#5a1206");
+          r(x + wob, y, 10, 1, y % 7 < 2 ? "#ff9a30" : "#d8401a");
+          if (hash(i, y) % 9 === 0) p(x + wob + 3, y, "#ffe070");
+        }
+      }
+    });
+  }
+
   function islandsLayer() {
     return paint(512, 120, (g, p, r) => {
       const isl = [[60, 70, 40], [230, 50, 28], [380, 80, 50]];
@@ -431,6 +484,10 @@
       layers.push({ c: cloudsLayer("#f4faff", "#d0e6ff", 4, 9), par: 0.45, y: 10 });
     } else if (themeName === "castle") {
       layers.push({ c: castleLayer(), par: 0.4, y: 0 });
+      layers.push({ c: lavaFallLayer(), par: 0.25, y: 0 });
+    } else if (themeName === "swamp") {
+      layers.push({ c: cloudsLayer("#4a5a58", "#3e4c4a", 5, 3, 70), par: 0.1, y: 6 });
+      layers.push({ c: swampLayer(), par: 0.35, y: 0 });
     }
     return { bands: th.bands, layers };
   }
@@ -626,19 +683,266 @@
     pata: { 1: OUTLINE, 2: "#5a3a8a", 3: "#8a6ac8", 4: "#ffe040", 5: OUTLINE },
   };
 
-  function buildEnemies() {
-    const make = (rows, pal) => {
+  // ステージのテーマごとの敵のアレンジ (色替え + ちょっとした飾り)
+  //  swamp (毒沼): ドクグミ / コケカラ / ドクトゲ / カパタ
+  //  lava  (溶岩城): マグマグミ / ヨウガンカラ / ホノオトゲ / ヒパタ
+  const setPx = (rows, x, y, ch, onlyOn) => {
+    if (y < 0 || y >= rows.length) return;
+    const row = rows[y];
+    if (onlyOn !== undefined && !onlyOn.includes(row[x])) return;
+    rows[y] = row.slice(0, x) + ch + row.slice(x + 1);
+  };
+  const topRow = (rows) => rows.findIndex((r) => r.includes("1"));
+  const ENEMY_VARIANTS = {
+    swamp: {
+      pal: {
+        gumi: { 2: "#9a4ad0", 3: "#d8a8ff", 7: "#8aff4a" },
+        kara: { 2: "#5a8a3a", 3: "#2e5a1e", 4: "#d8c8a8", 7: "#e84a8a", 8: "#fff0f6" },
+        toge: { 2: "#6a2a9a", 3: "#9aff4a", 6: "#8aff4a" },
+        pata: { 2: "#2e5a3a", 3: "#7ac86a", 4: "#ff4a4a" },
+      },
+      deco(kind, rows) {
+        if (kind === "gumi") {
+          // 毒の斑点
+          for (const [x, y] of [[4, 9], [11, 10], [9, 12], [5, 12], [10, 5]]) setPx(rows, x, y, "7", "2");
+        } else if (kind === "kara") {
+          // 殻の上に毒キノコ
+          const t = topRow(rows);
+          setPx(rows, 10, t - 3, "1");
+          for (const x of [9, 11]) setPx(rows, x, t - 2, "1");
+          setPx(rows, 10, t - 2, "7");
+          for (const x of [8, 12]) setPx(rows, x, t - 1, "1");
+          for (const x of [9, 10, 11]) setPx(rows, x, t - 1, x === 10 ? "8" : "7");
+        }
+        return rows;
+      },
+    },
+    lava: {
+      pal: {
+        gumi: { 2: "#e8501a", 3: "#ffd040", 7: "#ff9a20", 8: "#ffe880" },
+        kara: { 2: "#3a3040", 3: "#ff6a20", 4: "#ffb070" },
+        toge: { 2: "#ff6a1a", 3: "#ffe050", 6: "#8a2a10" },
+        pata: { 2: "#a0201a", 3: "#ff8a2a", 4: "#ffe040" },
+      },
+      deco(kind, rows) {
+        if (kind === "gumi") {
+          // 頭の上でメラメラ燃える炎
+          const t = topRow(rows);
+          for (const x of [6, 7, 8, 9]) setPx(rows, x, t - 1, x === 7 || x === 8 ? "8" : "7");
+          for (const x of [7, 9]) setPx(rows, x, t - 2, "7");
+          setPx(rows, 8, t - 3, "7");
+        }
+        return rows;
+      },
+    },
+  };
+
+  function buildEnemies(variant) {
+    const v = ENEMY_VARIANTS[variant];
+    const make = (kind, rowsName) => {
+      let rows = ENEMY_ROWS[rowsName].slice();
+      const pal = { ...ENEMY_PAL[kind], ...(v ? v.pal[kind] : {}) };
+      if (v && !/Flat|shell/.test(rowsName)) rows = v.deco(kind, rows);
       const c = fromRows(rows, pal);
       return { l: c, r: flipped(c) };
     };
     return {
-      gumi: [make(ENEMY_ROWS.gumiA, ENEMY_PAL.gumi), make(ENEMY_ROWS.gumiB, ENEMY_PAL.gumi)],
-      gumiFlat: make(ENEMY_ROWS.gumiFlat, ENEMY_PAL.gumi),
-      kara: [make(ENEMY_ROWS.karaA, ENEMY_PAL.kara), make(ENEMY_ROWS.karaB, ENEMY_PAL.kara)],
-      shell: make(ENEMY_ROWS.shell, ENEMY_PAL.kara),
-      toge: [make(ENEMY_ROWS.togeA, ENEMY_PAL.toge), make(ENEMY_ROWS.togeB, ENEMY_PAL.toge)],
-      pata: [make(ENEMY_ROWS.pataA, ENEMY_PAL.pata), make(ENEMY_ROWS.pataB, ENEMY_PAL.pata)],
+      gumi: [make("gumi", "gumiA"), make("gumi", "gumiB")],
+      gumiFlat: make("gumi", "gumiFlat"),
+      kara: [make("kara", "karaA"), make("kara", "karaB")],
+      shell: make("kara", "shell"),
+      toge: [make("toge", "togeA"), make("toge", "togeB")],
+      pata: [make("pata", "pataA"), make("pata", "pataB")],
     };
+  }
+
+  // ---------------------------------------------------------------- 宇宙版の敵
+  // 1-4 専用の「宇宙バージョン」。通常ステージの敵を宇宙仕様にアレンジ。
+  //  gumi → グミ・アストロ (ガラスのヘルメットをかぶった宇宙ゼリー)
+  //  kara → カラ・ソーサー (殻が小さな UFO になったカタツムリ)
+  //  toge → トゲ・メテオ  (炎の尾を引くトゲトゲ隕石)
+  //  pata → パタ・ジェット (ジェット噴射で飛ぶメカコウモリ)
+  const SPACE_ROWS = {
+    gumiA: [
+      "....gggggggg....",
+      "...g7666666g....",
+      "..g7666666666g..",
+      ".g766622226666g.",
+      ".g666233322266g.",
+      ".g666322222226g.",
+      ".g662452245226g.",
+      ".g662452245226g.",
+      ".g662222222226g.",
+      ".g662221122226g.",
+      "..g6222222226g..",
+      "..199999999991..",
+      "..189898989891..",
+      "...1111111111...",
+      "...121.121.121..",
+      "....1...1...1...",
+    ],
+    pataA: [
+      ".......88.......",
+      ".......11.......",
+      "1....113311....1",
+      "21..13333331..12",
+      "3211333333331123",
+      "3221144444411223",
+      "3222145445412223",
+      "1322133333312231",
+      ".13212222221231.",
+      "..11.122221.11..",
+      ".....122221.....",
+      "......1661......",
+      "......6776......",
+      ".......77.......",
+      ".......66.......",
+      "................",
+    ],
+    pataB: [
+      ".......88.......",
+      ".......11.......",
+      ".....113311.....",
+      "....13333331....",
+      "...1333333331...",
+      "...1144444411...",
+      ".12214544541221.",
+      "1322133333312231",
+      "3222122222212223",
+      "3221.122221.1223",
+      "321..122221..123",
+      "31....1661....13",
+      "1.....6776.....1",
+      "......6..6......",
+      "................",
+      "................",
+    ],
+    karaA: [
+      "................",
+      "................",
+      ".........1111...",
+      "11.11...145441..",
+      "151151.14544441.",
+      ".1..1..14444441.",
+      ".1..111111111111",
+      "1881122222222221",
+      "1888126272627261",
+      "1888133333333331",
+      "188881111111111.",
+      "188888888888881.",
+      ".1111111111111..",
+      "......6..6..6...",
+      "................",
+      "................",
+    ],
+    togeA: [
+      "................",
+      "....8...8.......",
+      "...81111111..6..",
+      "...122233221.76.",
+      ".812333322221776",
+      ".122552255221776",
+      "8122152215221766",
+      ".122222222221766",
+      ".124111142221766",
+      "8122242222421.6.",
+      "..1222244221....",
+      "..8122222221....",
+      "....1111111.....",
+      "....8...8.......",
+      "................",
+      "................",
+    ],
+  };
+  // 2 コマ目を 1 コマ目から作る (光の点滅・炎のゆらぎ)
+  const swapChars = (rows, a, b) => rows.map((r) => r.replace(/./g, (c) => (c === a ? b : c === b ? a : c)));
+  SPACE_ROWS.gumiB = SPACE_ROWS.gumiA.slice(0, 12).concat([
+    "..198989898981..",
+    "...1111111111...",
+    "..121.121.121...",
+    "...1...1...1....",
+  ]);
+  SPACE_ROWS.karaB = swapChars(SPACE_ROWS.karaA, "6", "7").map((r, i) =>
+    i === 12 ? ".11111111111111." : i === 13 ? "....6..6..6....." : r);
+  SPACE_ROWS.togeB = swapChars(SPACE_ROWS.togeA, "6", "7").map((r, i) => {
+    // 側面のトゲを少しずらしてゴロゴロ転がっている感じに
+    if (i === 6 || i === 9) return "." + r.slice(1);
+    if (i === 5) return "8" + r.slice(1);
+    if (i === 10) return ".8" + r.slice(2);
+    return r;
+  });
+  const SPACE_PAL = {
+    gumi: { 1: OUTLINE, 2: "#7ae05a", 3: "#d0ffa0", 4: "#ffffff", 5: OUTLINE, 6: "rgba(150,220,255,0.28)",
+      7: "#f0fcff", 8: "#ff4ad0", 9: "#8890b0", g: "#8ad8ff" },
+    kara: { 1: OUTLINE, 2: "#c8d0e8", 3: "#6a7090", 4: "#7af0ff", 5: "#ffffff", 6: "#ffe040", 7: "#ff4a6a", 8: "#ffc890" },
+    toge: { 1: OUTLINE, 2: "#8a4a3a", 3: "#c87a4a", 4: "#5a2a22", 5: "#ffffff", 6: "#ff8a2a", 7: "#ffe85a", 8: "#f4f4f4" },
+    pata: { 1: OUTLINE, 2: "#4a5678", 3: "#a8b8d8", 4: "#ff3a4a", 5: "#ffd0d0", 6: "#ff9a2a", 7: "#ffe85a", 8: "#5aff9a" },
+  };
+
+  function buildSpaceEnemies(over = {}) {
+    const make = (rows, pal) => {
+      const c = fromRows(rows, pal);
+      return { l: c, r: flipped(c) };
+    };
+    const out = {};
+    for (const k of ["gumi", "kara", "toge", "pata"]) {
+      const pal = { ...SPACE_PAL[k], ...(over[k] || {}) };
+      out[k] = [make(SPACE_ROWS[k + "A"], pal), make(SPACE_ROWS[k + "B"], pal)];
+    }
+    return out;
+  }
+
+  // 土星の輪つきのボス絵。frames = 本体 2 コマ, size = 本体の表示サイズ
+  //  キングメテオ: size 64 → 88x72 / メガキングメテオ: size 96 → 128x106
+  function ringedBoss(frames, size, ringCol = "#ffd23a", ringLit = "#fff6c0") {
+    const pad = Math.round(size / 4);
+    const w = size + pad * 2 - 8;
+    const h = size + 8;
+    const cx = w / 2 - 1, cy = Math.round(size * 0.65), rx = w / 2 - 3, ry = Math.round(size / 7);
+    const bx = Math.round(cx - size * 0.41); // 隕石の芯が輪の中心に来る位置
+    return frames.map((img, f) => Object.assign(paint(w, h, (g, p, r) => {
+      g.imageSmoothingEnabled = false;
+      const ring = (front) => {
+        for (const pass of [0, 1]) {
+          for (let a = 0; a < Math.PI * 2; a += 0.015) {
+            const s = Math.sin(a);
+            if (front ? s < 0 : s >= 0) continue;
+            const x = Math.round(cx + Math.cos(a) * rx);
+            const y = Math.round(cy - s * ry);
+            if (pass === 0) r(x - 1, y - 1, 4, 4, OUTLINE);
+            else r(x, y, 2, 2, Math.floor((a * 180) / Math.PI / 12 + f) % 4 === 0 ? ringLit : ringCol);
+          }
+        }
+      };
+      ring(false);
+      g.drawImage(img.l || img, bx, 4, size, size);
+      ring(true);
+    }), { ox: bx, oy: 4 }));
+  }
+
+  function crown(s = 1) {
+    return paint(28 * s, 14 * s, (g, p, R) => {
+      const r = (x, y, w, h, c) => R(x * s, y * s, w * s, h * s, c);
+      r(2, 6, 24, 8, OUTLINE);
+      r(3, 7, 22, 6, "#ffd23a");
+      for (const x of [2, 12, 22]) {
+        r(x, 0, 4, 7, OUTLINE);
+        r(x + 1, 1, 2, 6, "#ffd23a");
+      }
+      r(6, 9, 3, 2, "#ff4a6a"); r(13, 9, 3, 2, "#6af0ff"); r(20, 9, 3, 2, "#9aff6a");
+      r(3, 7, 22, 1, "#fff2b0");
+    });
+  }
+
+  // キングメテオの色違い
+  const METEOR_PAL = {
+    // 地面に落ちて冷えた状態 (このときだけ踏める)
+    cool: { toge: { 2: "#5a5a66", 3: "#8a8a96", 4: "#34343e", 6: null, 7: null, 8: "#c8c8d0" } },
+    // メガキングメテオ (紫の岩と青い炎)
+    mega: { toge: { 2: "#4a3a8a", 3: "#8a6ad8", 4: "#2a1a5a", 6: "#4ab0ff", 7: "#c8f0ff", 8: "#ffffff" } },
+  };
+  function meteorFrames(kind) {
+    return buildSpaceEnemies(METEOR_PAL[kind] || {}).toge;
   }
 
   function berrySprite() {
@@ -831,5 +1135,6 @@
     checkpoint: (on) => checkpointCanvas(on),
     sign: (kind) => signCanvas(kind),
     drawText, popoFrame, paint, flipped, fromRows,
+    buildSpaceEnemies, meteorFrames, ringedBoss, crown,
   };
 })();
