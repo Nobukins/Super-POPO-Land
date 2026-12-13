@@ -1,5 +1,5 @@
 // UFO シューティングステージ (スペースインベーダー風)
-// ポポが UFO に乗って、隊列で迫ってくる敵を撃ち落とす。最後はボス「メガキングメテオ」。
+// ポポが UFO に乗って、隊列で迫ってくる敵を撃ち落とす。最後はボス「メカキングメテオ」。
 (() => {
   "use strict";
 
@@ -17,7 +17,7 @@
     { boss: true },
   ];
   const POINTS = { pata: 300, toge: 200, kara: 150, gumi: 100 };
-  const BOMB_COLOR = { pata: "#ff5a6a", toge: "#ff8a2a", kara: "#7af0ff", gumi: "#9aff6a", boss: "#8ad0ff" };
+  const BOMB_COLOR = { pata: "#ff5a6a", toge: "#ff8a2a", kara: "#7af0ff", gumi: "#9aff6a", boss: "#ff3a4a" };
 
   let S = null;
   let api = null;
@@ -78,8 +78,8 @@
       planet: planet(),
       crown: A.crown(2),
       enemies: spaceEnemies,
-      // メガキングメテオ: 紫の岩 + 青い炎 + 紫の輪 (本体 96x96)
-      boss: A.ringedBoss(A.meteorFrames("mega"), 96, "#c890ff", "#f4e0ff"),
+      // メカキングメテオ: 半分機械のサイボーグ隕石 + ネオンの輪 (本体 96x96)
+      boss: A.ringedBoss(A.mechaMeteorFrames(), 96, "#4ad8ff", "#e0fbff"),
       berry: A.berry(),
       stars: A.stars(),
     };
@@ -541,7 +541,7 @@
     if (b.flash > 0 || (b.dying && frame % 4 < 2)) ctx.globalAlpha = 0.45;
     const img = art.boss[Math.floor(b.t * 4) % 2];
     ctx.drawImage(img, Math.round(b.x) - img.ox, Math.round(b.y) - img.oy);
-    ctx.drawImage(art.crown, Math.round(b.x + 11), Math.round(b.y - 12));
+    ctx.drawImage(art.crown, Math.round(b.x + 14), Math.round(b.y - 6));
     ctx.globalAlpha = 1;
     // HP バー
     if (!b.enter) {
@@ -613,7 +613,7 @@
     const o = { align: "center", outline: OUT };
     if (S.phase === "banner") {
       const cfg = WAVES[S.wave];
-      const text = cfg.boss ? "BOSS: MEGA KING METEO" : `WAVE ${S.wave + 1}`;
+      const text = cfg.boss ? "BOSS: MECHA KING METEO" : `WAVE ${S.wave + 1}`;
       if (Math.floor(S.phaseT * 4) % 2 === 0 || S.phaseT > 1) A.drawText(ctx, text, W / 2, 84, cfg.boss ? "#ff6a5a" : "#ffd23a", { ...o, scale: 2 });
       if (S.wave === 0) A.drawText(ctx, "SPACE / A : SHOOT", W / 2, 112, "#ffffff", o);
     }
