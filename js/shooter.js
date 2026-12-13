@@ -1,5 +1,5 @@
 // UFO シューティングステージ (スペースインベーダー風)
-// ポポが UFO に乗って、隊列で迫ってくる敵を撃ち落とす。最後はボス「キングトゲ」。
+// ポポが UFO に乗って、隊列で迫ってくる敵を撃ち落とす。最後はボス「キングメテオ」。
 (() => {
   "use strict";
 
@@ -17,7 +17,7 @@
     { boss: true },
   ];
   const POINTS = { pata: 300, toge: 200, kara: 150, gumi: 100 };
-  const BOMB_COLOR = { pata: "#c890ff", toge: "#ff6a5a", kara: "#ffb040", gumi: "#5af0d0", boss: "#ff8a30" };
+  const BOMB_COLOR = { pata: "#ff5a6a", toge: "#ff8a2a", kara: "#7af0ff", gumi: "#9aff6a", boss: "#ff8a30" };
 
   let S = null;
   let api = null;
@@ -83,13 +83,178 @@
     });
   }
 
+
+  // ---------------------------------------------------------------- 宇宙版の敵
+  // 1-4 専用の「宇宙バージョン」。通常ステージの敵を宇宙仕様にアレンジ。
+  //  gumi → グミ・アストロ (ガラスのヘルメットをかぶった宇宙ゼリー)
+  //  kara → カラ・ソーサー (殻が小さな UFO になったカタツムリ)
+  //  toge → トゲ・メテオ  (炎の尾を引くトゲトゲ隕石)
+  //  pata → パタ・ジェット (ジェット噴射で飛ぶメカコウモリ)
+  const SPACE_ROWS = {
+    gumiA: [
+      "....gggggggg....",
+      "...g7666666g....",
+      "..g7666666666g..",
+      ".g766622226666g.",
+      ".g666233322266g.",
+      ".g666322222226g.",
+      ".g662452245226g.",
+      ".g662452245226g.",
+      ".g662222222226g.",
+      ".g662221122226g.",
+      "..g6222222226g..",
+      "..199999999991..",
+      "..189898989891..",
+      "...1111111111...",
+      "...121.121.121..",
+      "....1...1...1...",
+    ],
+    pataA: [
+      ".......88.......",
+      ".......11.......",
+      "1....113311....1",
+      "21..13333331..12",
+      "3211333333331123",
+      "3221144444411223",
+      "3222145445412223",
+      "1322133333312231",
+      ".13212222221231.",
+      "..11.122221.11..",
+      ".....122221.....",
+      "......1661......",
+      "......6776......",
+      ".......77.......",
+      ".......66.......",
+      "................",
+    ],
+    pataB: [
+      ".......88.......",
+      ".......11.......",
+      ".....113311.....",
+      "....13333331....",
+      "...1333333331...",
+      "...1144444411...",
+      ".12214544541221.",
+      "1322133333312231",
+      "3222122222212223",
+      "3221.122221.1223",
+      "321..122221..123",
+      "31....1661....13",
+      "1.....6776.....1",
+      "......6..6......",
+      "................",
+      "................",
+    ],
+    karaA: [
+      "................",
+      "................",
+      ".........1111...",
+      "11.11...145441..",
+      "151151.14544441.",
+      ".1..1..14444441.",
+      ".1..111111111111",
+      "1881122222222221",
+      "1888126272627261",
+      "1888133333333331",
+      "188881111111111.",
+      "188888888888881.",
+      ".1111111111111..",
+      "......6..6..6...",
+      "................",
+      "................",
+    ],
+    togeA: [
+      "................",
+      "....8...8.......",
+      "...81111111..6..",
+      "...122233221.76.",
+      ".812333322221776",
+      ".122552255221776",
+      "8122152215221766",
+      ".122222222221766",
+      ".124111142221766",
+      "8122242222421.6.",
+      "..1222244221....",
+      "..8122222221....",
+      "....1111111.....",
+      "....8...8.......",
+      "................",
+      "................",
+    ],
+  };
+  // 2 コマ目を 1 コマ目から作る (光の点滅・炎のゆらぎ)
+  const swapChars = (rows, a, b) => rows.map((r) => r.replace(/./g, (c) => (c === a ? b : c === b ? a : c)));
+  SPACE_ROWS.gumiB = SPACE_ROWS.gumiA.slice(0, 12).concat([
+    "..198989898981..",
+    "...1111111111...",
+    "..121.121.121...",
+    "...1...1...1....",
+  ]);
+  SPACE_ROWS.karaB = swapChars(SPACE_ROWS.karaA, "6", "7").map((r, i) =>
+    i === 12 ? ".11111111111111." : i === 13 ? "....6..6..6....." : r);
+  SPACE_ROWS.togeB = swapChars(SPACE_ROWS.togeA, "6", "7").map((r, i) => {
+    // 側面のトゲを少しずらしてゴロゴロ転がっている感じに
+    if (i === 6 || i === 9) return "." + r.slice(1);
+    if (i === 5) return "8" + r.slice(1);
+    if (i === 10) return ".8" + r.slice(2);
+    return r;
+  });
+  const SPACE_PAL = {
+    gumi: { 1: OUT, 2: "#7ae05a", 3: "#d0ffa0", 4: "#ffffff", 5: OUT, 6: "rgba(150,220,255,0.28)",
+      7: "#f0fcff", 8: "#ff4ad0", 9: "#8890b0", g: "#8ad8ff" },
+    kara: { 1: OUT, 2: "#c8d0e8", 3: "#6a7090", 4: "#7af0ff", 5: "#ffffff", 6: "#ffe040", 7: "#ff4a6a", 8: "#ffc890" },
+    toge: { 1: OUT, 2: "#8a4a3a", 3: "#c87a4a", 4: "#5a2a22", 5: "#ffffff", 6: "#ff8a2a", 7: "#ffe85a", 8: "#f4f4f4" },
+    pata: { 1: OUT, 2: "#4a5678", 3: "#a8b8d8", 4: "#ff3a4a", 5: "#ffd0d0", 6: "#ff9a2a", 7: "#ffe85a", 8: "#5aff9a" },
+  };
+
+  function buildSpaceEnemies() {
+    const make = (rows, pal) => {
+      const c = A.fromRows(rows, pal);
+      return { l: c, r: A.flipped(c) };
+    };
+    const out = {};
+    for (const k of ["gumi", "kara", "toge", "pata"]) {
+      out[k] = [make(SPACE_ROWS[k + "A"], SPACE_PAL[k]), make(SPACE_ROWS[k + "B"], SPACE_PAL[k])];
+    }
+    return out;
+  }
+
+  // ボス「キングメテオ」: 巨大トゲ・メテオ + 土星の輪 + 王冠 (88x72, 本体は (12,4) から 64x64)
+  function buildBossArt(enemies) {
+    return [0, 1].map((f) => A.paint(88, 72, (g, p, r) => {
+      const ring = (front) => {
+        for (let a = 0; a < Math.PI * 2; a += 0.02) {
+          const s = Math.sin(a);
+          if (front ? s < 0 : s >= 0) continue;
+          const x = Math.round(43 + Math.cos(a) * 41);
+          const y = Math.round(42 - s * 9);
+          r(x - 1, y - 1, 4, 4, OUT);
+        }
+        for (let a = 0; a < Math.PI * 2; a += 0.02) {
+          const s = Math.sin(a);
+          if (front ? s < 0 : s >= 0) continue;
+          const x = Math.round(43 + Math.cos(a) * 41);
+          const y = Math.round(42 - s * 9);
+          const lit = Math.floor((a * 180) / Math.PI / 12 + f) % 4 === 0;
+          r(x, y, 2, 2, lit ? "#fff6c0" : "#ffd23a");
+        }
+      };
+      g.imageSmoothingEnabled = false;
+      ring(false);
+      g.drawImage(enemies.toge[f].l, 16, 4, 64, 64);
+      ring(true);
+    }));
+  }
+
   function buildArt() {
+    const spaceEnemies = buildSpaceEnemies();
     return {
       ufo: [0, 1, 2].map((f) => saucer(48, 16, "#a8b0c8", "#e8ecf8", "#6a7090", f)),
       mystery: [0, 1, 2].map((f) => saucer(34, 12, "#f0b020", "#ffe070", "#a86a00", f)),
       planet: planet(),
       crown: crown(),
-      enemies: A.buildEnemies(),
+      enemies: spaceEnemies,
+      boss: buildBossArt(spaceEnemies),
       berry: A.berry(),
       stars: A.stars(),
     };
@@ -545,9 +710,8 @@
     const b = S.boss;
     if (!b) return;
     if (b.flash > 0 || (b.dying && frame % 4 < 2)) ctx.globalAlpha = 0.45;
-    const img = art.enemies.toge[Math.floor(b.t * 4) % 2].l;
-    ctx.drawImage(img, Math.round(b.x), Math.round(b.y), 64, 64);
-    ctx.drawImage(art.crown, Math.round(b.x + 18), Math.round(b.y - 4));
+    ctx.drawImage(art.boss[Math.floor(b.t * 4) % 2], Math.round(b.x) - 16, Math.round(b.y));
+    ctx.drawImage(art.crown, Math.round(b.x + 12), Math.round(b.y - 4));
     ctx.globalAlpha = 1;
     // HP バー
     if (!b.enter) {
@@ -619,7 +783,7 @@
     const o = { align: "center", outline: OUT };
     if (S.phase === "banner") {
       const cfg = WAVES[S.wave];
-      const text = cfg.boss ? "BOSS: KING TOGE" : `WAVE ${S.wave + 1}`;
+      const text = cfg.boss ? "BOSS: KING METEO" : `WAVE ${S.wave + 1}`;
       if (Math.floor(S.phaseT * 4) % 2 === 0 || S.phaseT > 1) A.drawText(ctx, text, W / 2, 84, cfg.boss ? "#ff6a5a" : "#ffd23a", { ...o, scale: 2 });
       if (S.wave === 0) A.drawText(ctx, "SPACE / A : SHOOT", W / 2, 112, "#ffffff", o);
     }
@@ -634,5 +798,9 @@
     return { label: "WAVE", value: WAVES[w].boss ? "BOSS" : `${w + 1}/3` };
   }
 
-  window.PopoShooter = { init, update, draw, hud, get state() { return S; } };
+  window.PopoShooter = {
+    init, update, draw, hud, get state() { return S; },
+    // テクスチャ書き出し用 (tools/export_space_textures.js)
+    textures() { const e = buildSpaceEnemies(); return { enemies: e, boss: buildBossArt(e) }; },
+  };
 })();

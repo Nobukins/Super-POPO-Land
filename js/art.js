@@ -830,6 +830,6 @@
     castle: (theme) => castleCanvas(THEMES[theme]),
     checkpoint: (on) => checkpointCanvas(on),
     sign: (kind) => signCanvas(kind),
-    drawText, popoFrame, paint, flipped,
+    drawText, popoFrame, paint, flipped, fromRows,
   };
 })();
