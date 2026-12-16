@@ -1513,7 +1513,7 @@
     { scene: "king", text: "中から あらわれたのは、\nうちゅうの あばれもの「キングメテオ」！" },
     { scene: "castle", text: "キングメテオの ふしぎな ちからで、\nグミや カラ、トゲ、パタたちは らんぼうに。\nようがんの お城まで のっとられてしまった！" },
     { scene: "sleep", text: "ぶじだったのは、のんきに\nおひるねを していた ポポ だけ……。" },
-    { scene: "go", text: "「ポポランドを とりもどすんだ！」\nポポの ぼうけんが いま はじまる！" },
+    { scene: "go", text: "「ポポランドを 取り返すポ！」\nポポの ぼうけんが いま はじまる！" },
   ];
   const PRO_FONT = '12px "DotGothic16", "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Noto Sans JP", "Meiryo", "IPAGothic", sans-serif';
   const PX = 32, PY = 12, PW = 320, PH = 132; // 絵の枠
