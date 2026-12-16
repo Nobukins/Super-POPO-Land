@@ -12,13 +12,12 @@
 
   function ensure() {
     if (ac) {
-      if (ac.state === "suspended") ac.resume();
+      // iPhone では "suspended" のほかに "interrupted" (電話・別アプリの音など) で止まることがある
+      if (ac.state !== "running") ac.resume().catch(() => {});
       return true;
     }
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return false;
-    // iPhone のマナーモード (消音スイッチ) でもゲームの音が鳴るようにする (iOS 17 以降の Safari)
-    try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (e) { /* unsupported */ }
     ac = new AC();
     master = ac.createGain();
     master.gain.value = muted ? 0 : 0.22;
