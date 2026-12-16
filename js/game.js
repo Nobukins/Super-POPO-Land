@@ -1896,7 +1896,11 @@
   }
 
   // 画面タップでもタイトル・ゲームオーバー・エンディングを進められる
-  canvas.addEventListener("pointerdown", () => { tapped = true; });
+  canvas.addEventListener("pointerdown", () => { tapped = true; Snd.unlock(); });
+  // iPhone は「指を離した瞬間」の操作でないと音を出す許可が出ないことがあるので、そこでも音を有効にする
+  for (const ev of ["touchend", "pointerup", "click", "keydown"]) {
+    document.addEventListener(ev, () => Snd.unlock(), { passive: true });
+  }
 
   Input.on((what) => {
     Snd.unlock();

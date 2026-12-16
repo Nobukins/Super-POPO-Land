@@ -17,6 +17,8 @@
     }
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return false;
+    // iPhone のマナーモード (消音スイッチ) でもゲームの音が鳴るようにする (iOS 17 以降の Safari)
+    try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (e) { /* unsupported */ }
     ac = new AC();
     master = ac.createGain();
     master.gain.value = muted ? 0 : 0.22;
@@ -48,15 +50,23 @@
     o.stop(start + dur + 0.02);
   }
 
-  // オルゴールの音: 澄んだ正弦波 + 少し高い倍音。はじいた瞬間が一番大きく、ゆっくり減衰する
+  // オルゴールの音: 澄んだ三角波 + 高い倍音のきらめき。はじいた瞬間が一番大きく、ゆっくり減衰する
+  // (正弦波だけだとスマホのスピーカーでは小さすぎて聞こえないので、倍音を足して音量も上げている)
   function bell(freq, start, vol, dest, ring = 1.6) {
-    for (const [mult, v, decay] of [[1, 1, ring], [2, 0.28, ring * 0.5], [4.2, 0.08, 0.18]]) {
+    const parts = [
+      ["triangle", 1, 1, ring],
+      ["sine", 2, 0.45, ring * 0.6],
+      ["sine", 3, 0.2, ring * 0.35],
+      ["square", 4, 0.05, 0.12], // はじく瞬間の「チン」
+    ];
+    for (const [type, mult, v, decay] of parts) {
       const o = ac.createOscillator();
       const g = ac.createGain();
-      o.type = "sine";
+      o.type = type;
       o.frequency.setValueAtTime(freq * mult, start);
       g.gain.setValueAtTime(0.0001, start);
-      g.gain.exponentialRampToValueAtTime(vol * v, start + 0.006);
+      g.gain.exponentialRampToValueAtTime(vol * v, start + 0.004);
+      g.gain.exponentialRampToValueAtTime(vol * v * 0.35, start + decay * 0.25);
       g.gain.exponentialRampToValueAtTime(0.0001, start + decay);
       o.connect(g);
       g.connect(dest);
@@ -233,12 +243,12 @@
   function scheduleStep(song, step, time) {
     const eighth = 60 / song.bpm / 2;
     if (song.voice === "musicbox") {
-      for (const [key, vol] of [["lead", 0.42], ["bass", 0.2]]) {
+      for (const [key, vol] of [["lead", 0.75], ["bass", 0.4]]) {
         const track = song[key];
         const tok = track[step % track.length];
         if (tok === "." || tok === "-") continue;
         const f = freqOf(tok) * Math.pow(2, (song.transpose[key] || 0) / 12);
-        bell(f, time, vol, musicGain, key === "lead" ? 1.8 : 1.2);
+        bell(f, time, vol, musicGain, key === "lead" ? 2.2 : 1.5);
       }
       return;
     }
