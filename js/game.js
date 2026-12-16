@@ -1130,8 +1130,11 @@
         if (game.modeTime > 0.3 && (tap || Input.pressed("jump") || Input.pressed("start"))) {
           Snd.unlock();
           Snd.play("select");
-          newGame();
+          startPrologue();
         }
+        break;
+      case "prologue":
+        updatePrologue(dt, tap);
         break;
       case "intro":
         if (game.modeTime > 2.2 || (game.modeTime > 0.5 && Input.pressed("start"))) {
@@ -1501,6 +1504,272 @@
     ctx.fillRect(0, 0, W, H);
   }
 
+  // ============================================================ プロローグ (紙芝居)
+  // タイトルで START を押すと始まる。A / タップで次のページ、START でスキップ。
+  // BGM はクリスタル洞窟の曲をオルゴール調にした "prologue"。
+  const PROLOGUE = [
+    { scene: "peace", text: "ここは ポポランド。\nピンクの 一つ目モンスター「ポポ」たちが\nのんびり くらす ちいさな ほし。" },
+    { scene: "meteor", text: "ある夜、空から 大きな いん石が\nおちてきた！" },
+    { scene: "king", text: "中から あらわれたのは、\nうちゅうの あばれもの「キングメテオ」！" },
+    { scene: "castle", text: "キングメテオの ふしぎな ちからで、\nグミや カラ、トゲ、パタたちは らんぼうに。\nようがんの お城まで のっとられてしまった！" },
+    { scene: "sleep", text: "ぶじだったのは、のんきに\nおひるねを していた ポポ だけ……。" },
+    { scene: "go", text: "「ポポランドを とりもどすんだ！」\nポポの ぼうけんが いま はじまる！" },
+  ];
+  const PRO_FONT = '12px "DotGothic16", "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Noto Sans JP", "Meiryo", "IPAGothic", sans-serif';
+  const PX = 32, PY = 12, PW = 320, PH = 132; // 絵の枠
+  const POPO_BLUE = { 0: "#7ac8ff", 2: "#3a7ac8" };
+  const POPO_YELLOW = { 0: "#ffe06a", 2: "#d09a20" };
+
+  function startPrologue() {
+    game.mode = "prologue";
+    game.modeTime = 0;
+    game.prologue = { page: 0, t: 0, slide: 1 };
+    if (document.fonts && document.fonts.load) document.fonts.load(PRO_FONT, "ポ").catch(() => {});
+    ["grass", "castle", "space"].forEach(tilesetFor);
+    Snd.playMusic("prologue");
+  }
+
+  function endPrologue() {
+    Snd.stopMusic();
+    newGame();
+  }
+
+  function updatePrologue(dt, tap) {
+    const pr = game.prologue;
+    pr.t += dt;
+    pr.slide = Math.max(0, pr.slide - dt * 3);
+    if (game.modeTime < 0.3) return;
+    if (Input.pressed("start")) { endPrologue(); return; }
+    if (tap || Input.pressed("jump") || Input.pressed("run")) {
+      const len = Array.from(PROLOGUE[pr.page].text).length;
+      if (pr.t * 20 < len) {
+        pr.t = len / 20 + 0.01; // 文字送り中なら全部表示
+      } else if (pr.page < PROLOGUE.length - 1) {
+        pr.page++;
+        pr.t = 0;
+        pr.slide = 1; // 紙芝居を引き抜くように、次の絵が右から入ってくる
+        Snd.play("select");
+      } else {
+        endPrologue();
+      }
+    }
+  }
+
+  // ---- 場面の絵 (枠の中の座標 0..PW, 0..PH で描く)
+  function sceneBands(colors) {
+    const bh = Math.ceil(PH / colors.length);
+    colors.forEach((c, i) => { ctx.fillStyle = c; ctx.fillRect(0, i * bh, PW, bh); });
+  }
+  function sceneLayer(theme, idx, y, scroll = 0) {
+    const layer = backgrounds[theme].layers[idx];
+    if (!layer) return;
+    const off = Math.floor(scroll) % layer.c.width;
+    for (let x = -off; x < PW; x += layer.c.width) ctx.drawImage(layer.c, x, y);
+  }
+  function sceneGround(theme, y) {
+    const ts = tilesets[theme];
+    for (let x = 0; x < PW; x += TILE) {
+      ctx.drawImage(ts.groundTop, x, y);
+      ctx.drawImage(ts.ground, x, y + TILE);
+    }
+  }
+  function sceneStars(t, seed, color = "#ffffff") {
+    for (let i = 0; i < 40; i++) {
+      const x = (i * 97 + seed * 13) % PW;
+      const y = (i * 53 + seed * 7) % (PH - 40);
+      if ((Math.floor(t * 2) + i) % 7 === 0) continue; // またたき
+      ctx.fillStyle = i % 5 === 0 ? "#ffe878" : color;
+      ctx.fillRect(x, y, i % 9 === 0 ? 2 : 1, i % 9 === 0 ? 2 : 1);
+    }
+  }
+  function drawMeteorKing(x, y, size, t, cool) {
+    const frames = cool ? meteorArt.cool : meteorArt.hot;
+    const img = frames[Math.floor(t * 6) % 2].l;
+    ctx.drawImage(img, Math.round(x), Math.round(y), size, size);
+    const k = size / 16;
+    ctx.drawImage(meteorArt.crown, Math.round(x + 6.5 * k - 14), Math.round(y + 2 * k - 11));
+  }
+
+  const SCENES = {
+    peace(t) {
+      sceneBands(["#5cb8ff", "#72c4ff", "#8ad0ff", "#a4dcff", "#bfe8ff"]);
+      sceneLayer("grass", 0, 4, t * 6);
+      sceneLayer("grass", 1, 4);
+      sceneGround("grass", PH - 22);
+      const gy = PH - 22;
+      // のんびりしているポポたち
+      const hop = Math.abs(Math.sin(t * 3)) * 10;
+      ctx.drawImage(A.popoFrame("idle"), 60, gy - 30);
+      ctx.drawImage(A.popoFrame(hop > 6 ? "jump" : "idle", "blue", POPO_BLUE, true), 130, gy - 30 - hop);
+      const walk = Math.floor(t * 4) % 2 ? "walk_left1" : "walk_left2";
+      ctx.drawImage(A.popoFrame(walk, "yellow" + walk, POPO_YELLOW), 250 - ((t * 14) % 60), gy - 30);
+      ctx.drawImage(berryArt, 100, gy - 16);
+      ctx.drawImage(berryArt, 200, gy - 16);
+    },
+    meteor(t) {
+      sceneBands(["#05030f", "#080520", "#0c072a", "#120a36", "#180e40"]);
+      sceneStars(t, 1);
+      // 丘のシルエット
+      sceneLayer("grass", 1, 26);
+      ctx.fillStyle = "rgba(8,6,30,0.72)";
+      ctx.fillRect(0, 26, PW, PH);
+      const p = Math.min(1, (t % 3.2) / 1.6);
+      const mx = 280 - 190 * p, my = -24 + 96 * p;
+      if (p < 1) {
+        for (let k = 1; k <= 10; k++) { // 炎の尾
+          ctx.globalAlpha = 1 - k / 11;
+          ctx.fillStyle = k % 2 ? "#ff9a2a" : "#ffe85a";
+          const s = 9 - k * 0.6;
+          ctx.fillRect(mx + 18 + k * 9, my + 14 - k * 4.5, s, s);
+        }
+        ctx.globalAlpha = 1;
+        ctx.drawImage(meteorArt.hot[Math.floor(t * 8) % 2].l, mx, my, 32, 32);
+      } else {
+        const q = (t % 3.2) - 1.6; // 落ちた！
+        ctx.globalAlpha = Math.max(0, 1 - q / 1.2);
+        ctx.fillStyle = "#fff6c0";
+        ctx.beginPath();
+        ctx.ellipse(mx + 16, my + 24, 20 + q * 90, 8 + q * 30, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+        A.drawText(ctx, "DOOON!", mx + 16, my - 4, "#ffd23a", { align: "center", outline: A.OUTLINE, scale: 2 });
+      }
+    },
+    king(t) {
+      sceneBands(["#1a0610", "#2a0a14", "#3a0e18", "#4a1418", "#5a1a14"]);
+      sceneStars(t, 3, "#ffb0a0");
+      // クレーター
+      ctx.fillStyle = "#2a1410";
+      ctx.beginPath(); ctx.ellipse(PW / 2, PH + 10, 190, 40, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#4a2418";
+      ctx.beginPath(); ctx.ellipse(PW / 2, PH + 14, 140, 28, 0, 0, Math.PI * 2); ctx.fill();
+      // 熱気のゆらめき
+      for (let i = 0; i < 14; i++) {
+        const a = t * 1.5 + i;
+        ctx.fillStyle = i % 2 ? "#ff8a2a" : "#ffd23a";
+        ctx.fillRect(PW / 2 + Math.cos(a) * (46 + (i % 3) * 8), 70 + Math.sin(a * 1.3) * 34, 2, 2);
+      }
+      const bob = Math.sin(t * 4) * 3;
+      drawMeteorKing(PW / 2 - 36, 30 + bob, 80, t, false);
+      if (Math.floor(t * 3) % 2 === 0) A.drawText(ctx, "GAHAHA!", PW / 2 + 70, 26, "#ffffff", { align: "center", outline: A.OUTLINE });
+    },
+    castle(t) {
+      const bg = backgrounds.castle;
+      sceneBands(bg.bands);
+      bg.layers.forEach((l, i) => sceneLayer("castle", i, -40, t * (i ? 10 : 4)));
+      const gy = PH - 22;
+      sceneGround("castle", gy);
+      const castle = castles.castle;
+      ctx.drawImage(castle, PW - castle.width - 18, gy - castle.height);
+      // 城の上空で高笑いするキングメテオ
+      drawMeteorKing(PW - castle.width / 2 - 38, 6 + Math.sin(t * 3) * 3, 40, t, false);
+      // らんぼうになったなかまたち (溶岩城バージョン, 2 倍)
+      const E = enemyArtFor("castle");
+      ["gumi", "kara", "toge", "pata"].forEach((k, i) => {
+        const x = 12 + i * 40;
+        const jump = Math.abs(Math.sin(t * 6 + i)) * 6;
+        const y = k === "pata" ? gy - 74 + Math.sin(t * 5) * 5 : gy - 32 - jump;
+        ctx.drawImage(E[k][Math.floor(t * 5 + i) % 2].r, x, y, 32, 32);
+        if (Math.floor(t * 4 + i) % 2 === 0) A.drawText(ctx, "!", x + 28, y - 6, "#ff5a3a", { outline: A.OUTLINE, scale: 2 });
+      });
+    },
+    sleep(t) {
+      sceneBands(["#101838", "#18224a", "#1e2c5a", "#26366a", "#2e407a"]);
+      sceneStars(t, 5);
+      ctx.fillStyle = "#fff2b0"; // おつきさま
+      ctx.beginPath(); ctx.arc(250, 30, 14, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#18224a";
+      ctx.beginPath(); ctx.arc(256, 26, 12, 0, Math.PI * 2); ctx.fill();
+      sceneLayer("grass", 1, 26);
+      ctx.fillStyle = "rgba(10,14,50,0.55)";
+      ctx.fillRect(0, 26, PW, PH);
+      const gy = PH - 22;
+      sceneGround("grass", gy);
+      ctx.fillStyle = "rgba(10,14,50,0.45)";
+      ctx.fillRect(0, gy, PW, 22);
+      ctx.drawImage(A.popoFrame("crouch"), 140, gy - 30);
+      const z = ["Z", "z", "z"];
+      z.forEach((c, i) => {
+        const k = (t * 0.8 + i / 3) % 1;
+        ctx.globalAlpha = 1 - k;
+        A.drawText(ctx, c, 172 + k * 22 + i * 4, gy - 30 - k * 30 - i * 6, "#ffffff", { outline: A.OUTLINE, scale: i === 0 ? 2 : 1 });
+      });
+      ctx.globalAlpha = 1;
+      ctx.drawImage(berryArt, 112, gy - 16);
+    },
+    go(t) {
+      sceneBands(["#ff9a6a", "#ffb07a", "#ffc88a", "#ffe0a0", "#fff0c0"]);
+      ctx.fillStyle = "#fff6c0"; // 朝日
+      ctx.beginPath(); ctx.arc(PW / 2, PH - 26, 34, 0, Math.PI * 2); ctx.fill();
+      sceneLayer("grass", 0, 2, t * 12);
+      sceneLayer("grass", 1, 4, t * 30);
+      const gy = PH - 22;
+      const ts = tilesets.grass;
+      const off = Math.floor(t * 60) % TILE; // 走っている感じに地面を流す
+      for (let x = -off; x < PW; x += TILE) { ctx.drawImage(ts.groundTop, x, gy); ctx.drawImage(ts.ground, x, gy + TILE); }
+      const bounce = Math.abs(Math.sin(t * 4)) * 26;
+      const name = bounce > 8 ? "jump" : Math.floor(t * 8) % 2 ? "right1" : "right2";
+      ctx.drawImage(A.popoFrame(name), PW / 2 - 16, gy - 30 - bounce);
+      if (Math.floor(t * 2) % 2 === 0) A.drawText(ctx, "GO!", PW / 2 + 34, 20, "#ff69b4", { align: "center", outline: A.OUTLINE, scale: 3 });
+    },
+  };
+
+  function drawPrologue() {
+    const pr = game.prologue;
+    const page = PROLOGUE[pr.page];
+    ctx.fillStyle = "#1a1030";
+    ctx.fillRect(0, 0, W, H);
+    // 紙芝居の木の枠
+    ctx.fillStyle = "#3a2010";
+    ctx.fillRect(PX - 10, PY - 8, PW + 20, PH + 16);
+    ctx.fillStyle = "#a86a3a";
+    ctx.fillRect(PX - 8, PY - 6, PW + 16, PH + 12);
+    ctx.fillStyle = "#d8985a";
+    ctx.fillRect(PX - 8, PY - 6, PW + 16, 2);
+    ctx.fillStyle = "#5a3418";
+    ctx.fillRect(PX - 2, PY - 2, PW + 4, PH + 4);
+    // 絵 (めくるときは右からスライドしてくる)
+    const ease = pr.slide * pr.slide;
+    const slideX = Math.round(ease * PW);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(PX, PY, PW, PH);
+    ctx.clip();
+    if (slideX > 0 && pr.page > 0) {
+      ctx.save();
+      ctx.translate(PX + slideX - PW, PY);
+      SCENES[PROLOGUE[pr.page - 1].scene](game.modeTime);
+      ctx.restore();
+    }
+    ctx.translate(PX + slideX, PY);
+    SCENES[page.scene](pr.t);
+    ctx.restore();
+    // 文章
+    const ty = PY + PH + 12;
+    ctx.fillStyle = "#0c0818";
+    ctx.fillRect(PX - 10, ty - 2, PW + 20, H - ty - 4);
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(PX - 9, ty - 1, PW + 18, 1);
+    ctx.fillRect(PX - 9, H - 7, PW + 18, 1);
+    const chars = Array.from(page.text);
+    const shown = chars.slice(0, Math.floor(pr.t * 20)).join("");
+    ctx.font = PRO_FONT;
+    ctx.textBaseline = "top";
+    ctx.textAlign = "left";
+    shown.split("\n").forEach((line, i) => {
+      ctx.fillStyle = A.OUTLINE;
+      ctx.fillText(line, PX + 1, ty + 5 + i * 15);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillText(line, PX, ty + 4 + i * 15);
+    });
+    const done = pr.t * 20 >= chars.length;
+    if (done && Math.floor(game.modeTime * 3) % 2 === 0) {
+      A.drawText(ctx, pr.page < PROLOGUE.length - 1 ? "NEXT >" : "START!", PX + PW + 4, H - 17, "#ffd23a", { align: "right", outline: A.OUTLINE });
+    }
+    A.drawText(ctx, `${pr.page + 1}/${PROLOGUE.length}`, PX + PW + 4, ty + 4, "#8a80b0", { align: "right" });
+    A.drawText(ctx, "START: SKIP", PX - 4, H - 16, "#8a80b0");
+  }
+
   function drawTitle() {
     if (!L || !L.titleDemo) {
       loadLevel(0, false);
@@ -1566,6 +1835,7 @@
     ctx.imageSmoothingEnabled = false;
     switch (game.mode) {
       case "title": drawTitle(); return;
+      case "prologue": drawPrologue(); return;
       case "intro": drawIntro(); return;
       case "gameover": drawGameOver(); return;
       case "ending": drawEnding(); return;

@@ -48,6 +48,23 @@
     o.stop(start + dur + 0.02);
   }
 
+  // オルゴールの音: 澄んだ正弦波 + 少し高い倍音。はじいた瞬間が一番大きく、ゆっくり減衰する
+  function bell(freq, start, vol, dest, ring = 1.6) {
+    for (const [mult, v, decay] of [[1, 1, ring], [2, 0.28, ring * 0.5], [4.2, 0.08, 0.18]]) {
+      const o = ac.createOscillator();
+      const g = ac.createGain();
+      o.type = "sine";
+      o.frequency.setValueAtTime(freq * mult, start);
+      g.gain.setValueAtTime(0.0001, start);
+      g.gain.exponentialRampToValueAtTime(vol * v, start + 0.006);
+      g.gain.exponentialRampToValueAtTime(0.0001, start + decay);
+      o.connect(g);
+      g.connect(dest);
+      o.start(start);
+      o.stop(start + decay + 0.05);
+    }
+  }
+
   function noise(start, dur, vol, dest, hp = 1000) {
     const s = ac.createBufferSource();
     s.buffer = noiseBuf;
@@ -161,6 +178,15 @@
         "C3 . G2 . C3 . G2 . A2 . E2 . A2 . E2 . F2 . C3 . F2 . C3 . E2 . B2 . E2 . . .",
       drums: "k . h . s . h h",
     },
+    // プロローグ (紙芝居): クリスタル洞窟の曲をオルゴール調に。
+    // 音はそのままで、メロディは 1 オクターブ、伴奏は 2 オクターブ上げてオルゴールの音で鳴らす
+    prologue: {
+      bpm: 92,
+      voice: "musicbox",
+      transpose: { lead: 12, bass: 24 },
+      from: "cave",
+      drums: ".",
+    },
     castle: {
       bpm: 160,
       lead: "D5 D5 . D5 F5 . E5 D5 C#5 - - - A4 - - . D5 D5 . D5 G5 . F5 E5 F5 - - - E5 - - . " +
@@ -206,6 +232,16 @@
 
   function scheduleStep(song, step, time) {
     const eighth = 60 / song.bpm / 2;
+    if (song.voice === "musicbox") {
+      for (const [key, vol] of [["lead", 0.42], ["bass", 0.2]]) {
+        const track = song[key];
+        const tok = track[step % track.length];
+        if (tok === "." || tok === "-") continue;
+        const f = freqOf(tok) * Math.pow(2, (song.transpose[key] || 0) / 12);
+        bell(f, time, vol, musicGain, key === "lead" ? 1.8 : 1.2);
+      }
+      return;
+    }
     const voices = [["lead", "square", 0.16], ["bass", "triangle", 0.4]];
     for (const [key, type, vol] of voices) {
       const track = song[key];
@@ -225,9 +261,13 @@
     if (!ensure()) return;
     if (current && current.name === name) return;
     stopMusic();
-    const raw = SONGS[name];
+    let raw = SONGS[name];
     if (!raw) return;
-    const song = { bpm: raw.bpm, lead: parseTrack(raw.lead), bass: parseTrack(raw.bass), drums: parseTrack(raw.drums) };
+    if (raw.from) raw = { ...SONGS[raw.from], ...raw }; // 別の曲の音符を借りる (アレンジ違い)
+    const song = {
+      bpm: raw.bpm, voice: raw.voice, transpose: raw.transpose || {},
+      lead: parseTrack(raw.lead), bass: parseTrack(raw.bass), drums: parseTrack(raw.drums),
+    };
     current = { name, song, step: 0, nextTime: ac.currentTime + 0.08 };
     const eighth = 60 / song.bpm / 2;
     current.timer = setInterval(() => {
