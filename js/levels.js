@@ -66,62 +66,72 @@
   }
 
   // ------------------------------------------------------------ 1-1 ポポの丘
+  // ポポの丘の オリジナル配置。ななめに ならんだ ポポブロック → 2 だんの おか → くもの はし →
+  // スターの かくれた アーチ → ジグザグの かべ → うごく リフト → ちいさな やま、と すすむ
   function level1(b) {
     b.start = { x: 3, y: 10 };
-    b.ground(0, 69);
-    b.row(16, 8, "?");
-    b.row(20, 8, "B?BPB");
-    b.row(22, 4, "?");
-    b.enemy("gumi", 24);
-    b.pipe(29, 10);
-    b.coins(32, 7, 3);
-    b.pipe(38, 9);
-    b.enemy("gumi", 42);
-    b.pipe(47, 8);
-    b.enemy("gumi", 51);
-    b.enemy("gumi", 53);
-    b.pipe(57, 8);
-    b.row(63, 8, "?");
-    // 穴 70-71
-    b.ground(72, 86);
-    b.row(76, 8, "BPB");
-    b.row(79, 4, "BBBBBBBB");
-    b.enemy("gumi", 80, 3);
-    b.enemy("gumi", 82, 3);
-    // 穴 87-89
-    b.ground(90, 152);
-    b.row(91, 4, "BBB?");
-    b.row(94, 8, "b");
-    b.checkpoint(97);
-    b.enemy("kara", 101);
-    b.row(103, 8, "BS");
-    b.row(108, 8, "?");
-    b.row(111, 8, "?");
-    b.row(111, 4, "P");
-    b.row(114, 8, "?");
-    b.enemy("gumi", 110);
-    b.enemy("gumi", 112);
-    b.row(120, 8, "B");
-    b.row(123, 4, "BBB");
-    b.enemy("gumi", 117);
-    b.enemy("gumi", 119);
-    b.row(128, 4, "B??B");
-    b.row(129, 8, "BB");
-    b.enemy("kara", 131);
-    b.stairs(135, 4, 1);
-    b.stairs(141, 4, -1);
-    b.stairs(147, 4, 1);
-    b.fill(151, 8, 152, 11, b.T_HARD);
-    // 穴 153-154
-    b.ground(155, 214);
-    b.stairs(155, 4, -1);
-    b.pipe(164, 10);
-    b.row(169, 8, "BB?B");
-    b.enemy("gumi", 173);
-    b.enemy("gumi", 175);
-    b.pipe(180, 10);
-    b.stairs(183, 8, 1);
-    b.fill(191, 4, 191, 11, b.T_HARD);
+    b.ground(0, 33);
+    b.coins(8, 9, 3);
+    // ななめに のぼる ポポブロック
+    b.row(12, 9, "?");
+    b.row(14, 7, "P");
+    b.row(16, 5, "?");
+    b.coins(16, 3, 1);
+    b.enemy("gumi", 21);
+    b.fill(25, 10, 28, 11, b.T_HARD);
+    b.coins(25, 8, 4);
+    b.enemy("gumi", 31);
+    // 穴 34-36
+    b.ground(37, 64);
+    b.ground(40, 46, 10); // ポポの おか (2 だん 高い)
+    b.enemy("kara", 43, 9);
+    b.row(49, 8, "BB?B");
+    b.coins(49, 6, 4);
+    b.enemy("gumi", 55);
+    b.enemy("gumi", 57);
+    b.pipe(61, 9);
+    // 穴 65-70 は くもの はしで わたる
+    b.clouds(66, 9, 3);
+    b.coins(66, 7, 3);
+    b.ground(71, 104);
+    b.row(74, 8, "b");
+    b.enemy("pata", 78, 7);
+    b.checkpoint(82);
+    // アーチの まんなかに スター
+    b.row(86, 9, "BB");
+    b.row(88, 7, "BSB");
+    b.row(91, 9, "BB");
+    b.enemy("kara", 95);
+    b.coins(97, 10, 5);
+    b.enemy("gumi", 100);
+    b.enemy("gumi", 102);
+    // 穴 105-107
+    b.ground(108, 150);
+    // ジグザグの かべ
+    b.fill(111, 9, 111, 11, b.T_HARD);
+    b.coins(113, 6, 3);
+    b.fill(115, 8, 115, 11, b.T_HARD);
+    b.fill(119, 9, 119, 11, b.T_HARD);
+    b.enemy("toge", 123);
+    b.row(127, 8, "?P?");
+    b.enemy("gumi", 133);
+    b.enemy("gumi", 135);
+    b.enemy("kara", 140);
+    b.clouds(143, 8, 4);
+    b.coins(143, 6, 4);
+    // 穴 151-155 は よこに うごく リフトで
+    b.lift(151, 9, 3, "x", 3, 40);
+    b.ground(156, 214);
+    b.enemy("pata", 160, 6);
+    b.row(164, 8, "B?B");
+    b.enemy("gumi", 169);
+    b.enemy("gumi", 171);
+    // ちいさな やま (のぼって おりる)
+    b.stairs(176, 3, 1);
+    b.fill(179, 9, 181, 11, b.T_HARD);
+    b.coins(179, 7, 3);
+    b.stairs(182, 3, -1);
+    b.coins(188, 9, 4);
     b.goal(200);
   }
 

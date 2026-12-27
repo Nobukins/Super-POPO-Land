@@ -111,8 +111,10 @@
     jump() { tone("square", 260, ac.currentTime, 0.16, 0.25, sfxGain, 720); },
     coin() {
       const t = ac.currentTime;
-      tone("square", 988, t, 0.06, 0.25, sfxGain);
-      tone("square", 1319, t + 0.06, 0.28, 0.25, sfxGain);
+      // ピロリン (ド・ミ・ラ の はやい のぼり)
+      tone("square", 1047, t, 0.04, 0.22, sfxGain);
+      tone("square", 1319, t + 0.04, 0.04, 0.22, sfxGain);
+      tone("triangle", 1760, t + 0.08, 0.22, 0.3, sfxGain);
     },
     stomp() {
       const t = ac.currentTime;
@@ -129,13 +131,13 @@
     appear() { tone("square", 300, ac.currentTime, 0.45, 0.2, sfxGain, 1200); },
     powerup() { seq(["C5", "E5", "G5", "C6", "E6", "G6", "C7"], 0.055, "square", 0.22); },
     star() { seq(["G5", "C6", "E6", "G6", "C7", "E7"], 0.05, "square", 0.2); },
-    oneup() { seq(["E6", "G6", "E7", "C7", "D7", "G7"], 0.09, "square", 0.22); },
+    oneup() { seq(["C6", "D6", "E6", "G6", null, "E6", "C7"], 0.08, "square", 0.22); },
     hurt() { tone("square", 900, ac.currentTime, 0.4, 0.25, sfxGain, 120); },
-    die() { seq(["B5", "F6", null, "F6", "F6", "E6", "D6", "C6", null, "G5", null, "C5"], 0.11, "square", 0.25); },
+    die() { seq(["A5", "G#5", "G5", "F#5", "F5", null, null, "C5", null, "C4"], 0.1, "square", 0.25); },
     flag() { tone("square", 1400, ac.currentTime, 0.9, 0.2, sfxGain, 200); },
-    clear() { seq(["G5", "C6", "E6", "G6", null, "E6", "G6", null, null, "A6", "A6", "A6", "B6", "C7"], 0.1, "square", 0.22); },
-    gameover() { seq(["C6", null, "G5", null, "E5", "A5", "B5", "A5", "G#5", "A#5", "G#5", "G5", "F5", "G5"], 0.13, "triangle", 0.4); },
-    pause() { seq(["E6", "C6", "E6", "C6"], 0.07, "square", 0.2); },
+    clear() { seq(["C6", "G5", "C6", "E6", "G6", null, "F6", "A6", "G6", null, "E6", "D6", "C6"], 0.09, "square", 0.22); },
+    gameover() { seq(["G5", "E5", "C5", null, "D5", "B4", "G4", null, "A4", "F4", "D4", null, "C4"], 0.14, "triangle", 0.4); },
+    pause() { seq(["G6", null, "D7"], 0.06, "square", 0.2); },
     select() { tone("square", 880, ac.currentTime, 0.08, 0.2, sfxGain, 1320); },
     check() { seq(["C6", "E6", "G6", "C7"], 0.07, "square", 0.2); },
     hurry() { seq(["C6", "G5", "C6", "G5", "C6", "G5"], 0.07, "square", 0.2); },
@@ -206,8 +208,8 @@
     },
     star: {
       bpm: 180,
-      lead: "C6 . C6 . C6 . D6 C6 . C6 . D6 C6 . E6 . B5 . B5 . B5 . C6 B5 . B5 . C6 B5 . D6 .",
-      bass: "C3 C4 C3 C4 C3 C4 C3 C4 C3 C4 C3 C4 C3 C4 C3 C4 G2 G3 G2 G3 G2 G3 G2 G3 G2 G3 G2 G3 G2 G3 G2 G3",
+      lead: "G5 A5 C6 . G5 A5 C6 . D6 C6 A5 G5 A5 . . . F5 G5 A5 . F5 G5 A5 . C6 A5 G5 F5 G5 . . .",
+      bass: "C3 C4 C3 C4 C3 C4 C3 C4 F2 F3 F2 F3 G2 G3 G2 G3 F2 F3 F2 F3 F2 F3 F2 F3 G2 G3 G2 G3 C3 C4 C3 C4",
       drums: "k h s h k h s h",
     },
     space: {
