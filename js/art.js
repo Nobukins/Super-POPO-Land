@@ -159,37 +159,38 @@
     });
   }
 
-  // ポポブロック: ポポの ひとつ目と アンテナの しるし。たたくと コインや アイテムが 出る
-  // (1 = ふち, 2 = しろめ, 3 = くろめ)
-  const EYEMARK = [
-    "..1111..",
-    ".122221.",
-    "12233221",
-    "12233221",
-    ".122221.",
-    "..1111..",
+  // ポポブロック: 黄色の ブロックに ポポの 星の しるし (まんなかに ピンクの ひとつ目)。
+  // たたくと コインや アイテムが 出る
+  const POPO_STAR = [
+    "....1....",
+    "....1....",
+    "...111...",
+    "111111111",
+    ".1111111.",
+    "..11111..",
+    "..11.11..",
+    ".11...11.",
+    ".1.....1.",
   ];
 
   function qTile(fill) {
     return paint(TILE, TILE, (g, p, r) => {
       r(0, 0, 16, 16, OUTLINE);
       r(1, 1, 14, 14, fill);
-      r(2, 1, 12, 1, "#ffe0f0");
-      r(1, 2, 1, 12, "#ffe0f0");
-      r(2, 14, 12, 1, "#b0407a");
-      r(14, 2, 1, 12, "#b0407a");
-      // かどを まるく (ぷにっと した ポポブロック)
+      r(2, 1, 12, 1, "#fff2b0");
+      r(1, 2, 1, 12, "#fff2b0");
+      r(2, 14, 12, 1, "#b8700a");
+      r(14, 2, 1, 12, "#b8700a");
+      // かどを まるく
       [[1, 1], [14, 1], [1, 14], [14, 14]].forEach(([x, y]) => p(x, y, OUTLINE));
-      // アンテナ 2 本
-      p(5, 2, "#7a2a5a"); p(5, 3, "#7a2a5a"); p(4, 2, "#ffd23a");
-      p(10, 2, "#7a2a5a"); p(10, 3, "#7a2a5a"); p(11, 2, "#ffd23a");
-      EYEMARK.forEach((row, y) => {
-        for (let x = 0; x < row.length; x++) {
-          const c = row[x] === "1" ? "#7a2a5a" : row[x] === "2" ? "#ffffff" : row[x] === "3" ? OUTLINE : null;
-          if (c) p(4 + x, 5 + y, c);
-        }
+      // ポポの 星 (下に かげ)
+      POPO_STAR.forEach((row, y) => {
+        for (let x = 0; x < row.length; x++) if (row[x] === "1") p(4 + x, 4 + y, "#b8700a");
       });
-      p(8, 7, "#ffffff"); // くろめの ひかり
+      POPO_STAR.forEach((row, y) => {
+        for (let x = 0; x < row.length; x++) if (row[x] === "1") p(4 + x, 3 + y, "#fff8e0");
+      });
+      p(8, 7, "#ff69b4"); p(8, 8, "#ff69b4"); // ひとつ目の ピンク
     });
   }
 
@@ -332,7 +333,7 @@
       groundTop: groundTile(th, true),
       ground: groundTile(th, false),
       brick: brickTile(th, false),
-      q: [qTile("#ff7ab8"), qTile("#ff9cca"), qTile("#f064a8")],
+      q: [qTile("#ffc53a"), qTile("#ffd870"), qTile("#f0b020")],
       used: usedTile(),
       hard: hardTile(th),
       pipe: { TL: pipeTile(th, "TL"), TR: pipeTile(th, "TR"), L: pipeTile(th, "L"), R: pipeTile(th, "R") },
