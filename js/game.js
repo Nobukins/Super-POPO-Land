@@ -54,6 +54,7 @@
   const meteorArt = { hot: A.meteorFrames("hot"), cool: A.meteorFrames("cool"), crown: A.crown(1) };
   const berryArt = A.berry();
   const starArt = A.stars();
+  const goalBase = A.goalBase(); // ゴールの ポポハウス
   const checkpointArt = [A.checkpoint(false), A.checkpoint(true)];
   const signArt = { down: A.sign("down"), right: A.sign("right") };
   const tilesets = {};
@@ -1024,7 +1025,7 @@
     game.modeTime = 0;
     const p = player;
     const top = p.y;
-    const pts = top < 3 * TILE ? 5000 : top < 5 * TILE ? 2000 : top < 7 * TILE ? 800 : top < 9 * TILE ? 400 : 100;
+    const pts = top < 3 * TILE ? 3000 : top < 5 * TILE ? 1500 : top < 7 * TILE ? 700 : top < 9 * TILE ? 300 : 100;
     addScore(pts, L.goalX * TILE + 12, top);
     p.x = L.goalX * TILE + 8 - p.w - 1;
     p.vx = 0;
@@ -1312,8 +1313,8 @@
     }
     if (L.goalX === undefined) return;
     const gx = L.goalX * TILE - cam;
-    // 城
-    const castle = castles[L.theme];
+    // ポポハウス
+    const castle = goalBase;
     ctx.drawImage(castle, gx + 4 * TILE + 8, 12 * TILE - castle.height);
     // ポール
     ctx.fillStyle = "#e8f0e8";
@@ -1322,9 +1323,9 @@
     ctx.fillRect(gx + 8, 2 * TILE + 6, 1, 9 * TILE - 6);
     ctx.fillStyle = A.OUTLINE;
     ctx.fillRect(gx + 4, 2 * TILE - 2, 8, 8);
-    ctx.fillStyle = "#5ad04a";
+    ctx.fillStyle = "#ff69b4";
     ctx.fillRect(gx + 5, 2 * TILE - 1, 6, 6);
-    ctx.fillStyle = "#c8ffb0";
+    ctx.fillStyle = "#ffd0ea";
     ctx.fillRect(gx + 6, 2 * TILE, 2, 2);
     // 旗 (ポポの顔マーク)
     const fy = Math.round(L.flagY);
@@ -1464,14 +1465,14 @@
     const coinImg = tilesets[L.theme].coin[Math.floor(game.frame / 10) % 4];
     ctx.drawImage(coinImg, 116, 14);
     A.drawText(ctx, "×" + pad(game.coins, 2), 132, 18, "#ffffff", sh);
-    A.drawText(ctx, "WORLD", 206, 8, "#ffffff", sh);
+    A.drawText(ctx, "STAGE", 206, 8, "#ffffff", sh);
     A.drawText(ctx, L.name, 212, 18, "#ffffff", sh);
     if (L.kind === "shooter") {
       const info = Shooter.hud();
       A.drawText(ctx, info.label, 312, 8, "#ffffff", sh);
       A.drawText(ctx, info.value, 318, 18, "#ffffff", sh);
     } else {
-      A.drawText(ctx, "TIME", 312, 8, "#ffffff", sh);
+      A.drawText(ctx, "TIMER", 310, 8, "#ffffff", sh);
       const tcol = L.timeLeft <= 100 && Math.floor(game.frame / 15) % 2 === 0 ? "#ff6a6a" : "#ffffff";
       A.drawText(ctx, pad(L.timeLeft, 3), 318, 18, tcol, sh);
     }
@@ -1797,7 +1798,7 @@
     ctx.fillStyle = "#0c0818";
     ctx.fillRect(0, 0, W, H);
     const o = { align: "center" };
-    A.drawText(ctx, "WORLD " + L.name, W / 2, 62, "#ffffff", { ...o, scale: 2 });
+    A.drawText(ctx, "STAGE " + L.name, W / 2, 62, "#ffffff", { ...o, scale: 2 });
     A.drawText(ctx, L.title, W / 2, 86, "#ffd23a", o);
     ctx.drawImage(A.popoFrame("idle"), W / 2 - 40, 108);
     A.drawText(ctx, "×  " + game.lives, W / 2 + 14, 122, "#ffffff", o);

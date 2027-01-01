@@ -159,6 +159,7 @@
     });
   }
 
+  // ハテナブロック: たたくと コインや アイテムが 出る
   const QMARK = [
     ".1111.",
     "11..11",
@@ -174,11 +175,12 @@
     return paint(TILE, TILE, (g, p, r) => {
       r(0, 0, 16, 16, OUTLINE);
       r(1, 1, 14, 14, fill);
-      r(1, 1, 14, 1, "#fff2b0");
-      r(1, 1, 1, 14, "#fff2b0");
-      r(2, 14, 13, 1, "#b8700a");
-      r(14, 2, 1, 13, "#b8700a");
-      [[2, 2], [13, 2], [2, 13], [13, 13]].forEach(([x, y]) => p(x, y, "#8a4a00"));
+      r(2, 1, 12, 1, "#fff2b0");
+      r(1, 2, 1, 12, "#fff2b0");
+      r(2, 14, 12, 1, "#b8700a");
+      r(14, 2, 1, 12, "#b8700a");
+      // かどを まるく
+      [[1, 1], [14, 1], [1, 14], [14, 14]].forEach(([x, y]) => p(x, y, OUTLINE));
       QMARK.forEach((row, y) => {
         for (let x = 0; x < row.length; x++) {
           if (row[x] === "1") { p(5 + x + 1, 4 + y + 1, "#b8700a"); p(5 + x, 4 + y, "#fff8e0"); }
@@ -1091,6 +1093,59 @@
     });
   }
 
+  // ゴールの ポポハウス: まるい ドームの いえと、やねに とまった ポポの UFO。
+  // ドアの いちは むかしの お城と おなじ (ゲームの うごきは そのまま)
+  function goalBaseCanvas() {
+    return paint(96, 96, (g, p, r) => {
+      const inE = (x, y, cx, cy, rx, ry) => ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1;
+      const dome = (x, y) => inE(x, y, 48, 98, 46, 62);
+      for (let y = 34; y < 96; y++) {
+        for (let x = 0; x < 96; x++) {
+          if (!dome(x + 0.5, y + 0.5)) continue;
+          const edge = !dome(x - 0.5, y + 0.5) || !dome(x + 1.5, y + 0.5) || !dome(x + 0.5, y - 0.5);
+          let c = "#f6a6d2";
+          if (y > 76) c = "#e888c0";
+          if (y === 76 || y === 77) c = "#ffffff";
+          if (edge) c = OUTLINE;
+          p(x, y, c);
+        }
+      }
+      // まるい まど
+      [[22, 62], [74, 62]].forEach(([cx, cy]) => {
+        for (let y = cy - 6; y <= cy + 6; y++) for (let x = cx - 6; x <= cx + 6; x++) {
+          const d = (x - cx) ** 2 + (y - cy) ** 2;
+          if (d <= 36) p(x, y, d >= 25 ? OUTLINE : d < 6 ? "#ffffff" : "#8ad8ff");
+        }
+      });
+      // ドア (上が まるい)
+      r(38, 70, 20, 26, OUTLINE);
+      r(40, 66, 16, 4, OUTLINE);
+      r(43, 63, 10, 3, OUTLINE);
+      r(41, 72, 14, 24, "#5a2a6a");
+      r(43, 68, 10, 4, "#5a2a6a");
+      p(52, 84, "#ffd23a");
+      // やねの UFO
+      const saucer = (x, y) => inE(x, y, 48, 30, 26, 6);
+      const glass = (x, y) => inE(x, y, 48, 26, 11, 10) && y <= 26;
+      for (let y = 14; y < 38; y++) {
+        for (let x = 18; x < 80; x++) {
+          const cx = x + 0.5, cy = y + 0.5;
+          if (glass(cx, cy)) {
+            const e = !glass(cx - 1, cy) || !glass(cx + 1, cy) || !glass(cx, cy - 1);
+            p(x, y, e ? OUTLINE : x < 45 && y < 22 ? "#e0fbff" : "#a0e8ff");
+          } else if (saucer(cx, cy)) {
+            const e = !saucer(cx - 1, cy) || !saucer(cx + 1, cy) || !saucer(cx, cy - 1) || !saucer(cx, cy + 1);
+            p(x, y, e ? OUTLINE : y < 30 ? "#d8dcf0" : "#9aa0c0");
+          }
+        }
+      }
+      [26, 36, 48, 60, 70].forEach((x, i) => r(x, 31, 2, 2, i % 2 ? "#ff69b4" : "#ffd23a"));
+      // UFO の アンテナ
+      r(47, 10, 2, 6, OUTLINE);
+      r(46, 8, 4, 3, "#ff69b4");
+    });
+  }
+
   function checkpointCanvas(on) {
     return paint(16, 32, (g, p, r) => {
       r(7, 2, 2, 30, "#d8d8e0");
@@ -1207,6 +1262,7 @@
     buildTileset, buildBackground, buildEnemies,
     berry: () => berrySprite(),
     stars: () => [starSprite("#ffe14a", "#c88a00"), starSprite("#fff6b0", "#e0a020")],
+    goalBase: () => goalBaseCanvas(),
     castle: (theme) => castleCanvas(THEMES[theme]),
     checkpoint: (on) => checkpointCanvas(on),
     sign: (kind) => signCanvas(kind),
